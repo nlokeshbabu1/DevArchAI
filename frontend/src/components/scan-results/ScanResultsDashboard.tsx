@@ -6,13 +6,10 @@ import { resolveSecurityScore } from "../../lib/security-score"
 import { getFileName, copyToClipboard } from "../../lib/utils"
 
 import { DetectionCoverage } from "./DetectionCoverage"
-import { Diagnostics } from "./Diagnostics"
 import { EmptyState } from "./EmptyState"
 import { FindingDetailsDrawer } from "./FindingDetailsDrawer"
 import { FindingsExplorer } from "./FindingsExplorer"
-import { FixTheseFirst } from "./PriorityRisks"
 import { RiskDistribution } from "./RiskDistribution"
-import { ScanCoverageSummary } from "./ScanCoverageSummary"
 import { ScannerExecutionTable } from "./ScannerExecutionTable"
 import { SecurityHero } from "./SecurityHero"
 import { TopAffectedFiles } from "./TopAffectedFiles"
@@ -35,7 +32,7 @@ interface ScanResultData {
   analysis_duration_seconds?: number
   detected_technologies?: string[]
   technology_details?: { technology: string; files_count: number; findings_count: number; severity_counts: Record<string, number>; status: string }[]
-  top_files?: { file_path: string; findings_count: number; severities: Record<string, number> }[]
+  top_files?: { file_path: string; findings_count: number; actionable_count?: number; risk_weight?: number; line_numbers?: number[]; severities: Record<string, number> }[]
   findings?: any[]
   severity_counts?: Record<string, number>
   risk_distribution?: { critical: number; high: number; medium: number; low: number; info: number }
@@ -76,8 +73,7 @@ interface ScanResultsDashboardProps {
 }
 
 export function ScanResultsDashboard({
-  result, repoName, findings, priorityFixes,
-  isAiReady, isAiPending,
+  result, repoName, findings,
   severityFilter, sortBy, expandedFinding, searchQuery,
   onSeverityFilterChange, onSortByChange, onExpandedFindingChange,
   onSearchQueryChange, onRescan, onCreatePR,
@@ -98,41 +94,26 @@ export function ScanResultsDashboard({
     return result.scanner_executions.reduce((sum: number, e: any) => sum + (e.findings_count || 0), 0)
   }, [result.scanner_executions])
 
-  const scannersCount = result.scanners_used ?? result.scanner_executions?.length
-
   const filesScanned = useMemo(() => {
     if (result.files_analyzed != null && result.files_analyzed > 0) {return result.files_analyzed}
     const uniqueFiles = new Set(findings.map(f => f.file_path).filter(Boolean))
     return uniqueFiles.size
   }, [result.files_analyzed, findings])
 
-  const affectedFiles = useMemo(() => {
-    return new Set(findings.map(f => f.file_path).filter(Boolean)).size
-  }, [findings])
-
   const rulesExecuted = useMemo(() => {
     if (result.rules_executed != null && result.rules_executed > 0) {return result.rules_executed}
     return new Set(findings.map(f => f.rule_id).filter(Boolean)).size
   }, [result.rules_executed, findings])
 
-  const directoriesScanned = result.directories_scanned
-  const technologiesCount = result.detected_technologies?.length ?? 0
-  const scannersUsed = result.scanners_used ?? scannersCount ?? 0
   const riskDistribution = useMemo(() => {
-    if (result.risk_distribution) {return result.risk_distribution}
     const counts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 }
     for (const f of findings) {
       const sev = (f.severity ?? "").toLowerCase()
       if (sev in counts) {counts[sev as keyof typeof counts]++}
     }
     return counts
-  }, [result.risk_distribution, findings])
+  }, [findings])
   const topFiles = result.top_files || []
-
-  const coverageScores = result.category_scores?.reduce((acc, cat) => {
-    acc[cat.category] = cat.score
-    return acc
-  }, {} as Record<string, number>) ?? {}
 
   const filteredByCategory = useMemo(() => {
     if (!categoryFilter) {return findings}
@@ -175,6 +156,10 @@ export function ScanResultsDashboard({
   }
 
   const handleCreatePR = (finding: any) => onCreatePR(finding.id ?? finding.rule_id)
+  const handleFileSelect = (filePath: string) => {
+    onSearchQueryChange(filePath)
+    document.getElementById("findings-explorer")?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
 
   return (
     <div className="w-full">
@@ -187,11 +172,8 @@ export function ScanResultsDashboard({
           branch={result.branch}
           commitHash={result.commit_hash}
           completedAt={result.completed_at}
-          techStack={result.detected_technologies}
-          filesAnalyzed={filesScanned}
-          totalFindings={findings.length}
+          status={result.status}
           analysisDuration={result.analysis_duration_seconds}
-          affectedFiles={affectedFiles}
         />
 
         {/* Empty State */}
@@ -200,23 +182,11 @@ export function ScanResultsDashboard({
             score={resolvedScore}
             repoName={repoName}
             filesAnalyzed={filesScanned}
-            coveragePercent={coverageScores.sast ?? 100}
             rulesExecuted={rulesExecuted}
             onRescan={onRescan}
           />
         ) : (
           <>
-            {/* Scan Coverage Metrics */}
-            <ScanCoverageSummary
-              filesScanned={filesScanned}
-              directoriesScanned={directoriesScanned}
-              rulesExecuted={rulesExecuted}
-              technologiesCount={technologiesCount}
-              scannersUsed={scannersUsed}
-              scanDuration={result.analysis_duration_seconds}
-              repoSize={result.repository_size}
-            />
-
             {/* ===== SECTION 2: Technology Coverage ===== */}
             <DetectionCoverage
               scannerExecutions={result.scanner_executions}
@@ -225,25 +195,13 @@ export function ScanResultsDashboard({
               technologyDetails={result.technology_details}
             />
 
-            {/* ===== SECTION 3: Risk Distribution + Top Affected Files ===== */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <div className="lg:col-span-1">
-                <RiskDistribution
-                  riskDistribution={riskDistribution}
-                  totalFindings={findings.length}
-                />
-              </div>
-              <div className="lg:col-span-1">
-                <TopAffectedFiles topFiles={topFiles} />
-              </div>
-              <div className="lg:col-span-1">
-                <FixTheseFirst
-                  findings={priorityFixes}
-                  currentScore={resolvedScore}
-                  onSelect={handleOpenDrawer}
-                  selectedId={drawerFindingId}
-                />
-              </div>
+            {/* ===== SECTION 3: Security overview + affected files ===== */}
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] gap-4">
+              <RiskDistribution
+                riskDistribution={riskDistribution}
+                totalFindings={findings.length}
+              />
+              <TopAffectedFiles topFiles={topFiles} onFileSelect={handleFileSelect} />
             </div>
 
             {/* ===== SECTION 4: Security Findings ===== */}
@@ -255,7 +213,8 @@ export function ScanResultsDashboard({
               </div>
 
               {/* Findings Table */}
-              <FindingsExplorer
+                <div id="findings-explorer">
+                <FindingsExplorer
                 findings={filteredByCategory}
                 severityFilter={severityFilter}
                 sortBy={sortBy}
@@ -269,7 +228,8 @@ export function ScanResultsDashboard({
                 rawFindingsCount={rawFindingsCount}
                 sourceFilter={sourceFilter}
                 onSourceFilterChange={setSourceFilter}
-              />
+                />
+                </div>
             </div>
 
             {/* Category filter indicator */}
@@ -296,29 +256,6 @@ export function ScanResultsDashboard({
               <ScannerExecutionTable executions={result.scanner_executions} />
             )}
 
-            {/* ===== SECTION 6: Diagnostics ===== */}
-            <Diagnostics
-              repoName={repoName}
-              filesCount={filesScanned}
-              directoriesCount={directoriesScanned}
-              findingsCount={findings.length}
-              rulesCount={rulesExecuted}
-              technologiesCount={technologiesCount}
-              scanDuration={result.analysis_duration_seconds}
-              completedAt={result.completed_at}
-              branch={result.branch}
-              commitHash={result.commit_hash}
-              rawFindingsCount={rawFindingsCount}
-              aiSuggestionsCount={result.ai_suggestions_count}
-              scannersCount={scannersCount}
-              currentStep={8}
-              totalScanners={result.scanner_executions?.length ?? 0}
-              completedScanners={result.scanner_executions?.filter((e: any) =>
-                ["COMPLETED", "COMPLETED_WITH_FINDINGS", "COMPLETED_NO_FINDINGS"].includes(e.status)
-              ).length ?? 0}
-              aiStatus={result.ai_status ?? (isAiReady ? "completed" : isAiPending ? "processing" : "pending")}
-              scanStatus={result.status ?? "completed"}
-            />
           </>
         )}
       </div>

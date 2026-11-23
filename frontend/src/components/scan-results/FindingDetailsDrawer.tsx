@@ -33,31 +33,8 @@ interface PRConfirmation {
   scoreImprovement: number
 }
 
-const estimateFixTime = (finding: Finding): string => {
-  if (finding.estimated_fix_time) {return finding.estimated_fix_time}
-  if (finding.fix_code) {return "~5 min"}
-  const map: Record<string, string> = {
-    critical: "~45 min",
-    high: "~25 min",
-    medium: "~10 min",
-    low: "~5 min",
-    info: "~5 min",
-  }
-  return map[finding.severity] || "~15 min"
-}
-
-const computeRiskReduction = (finding: Finding): number => {
-  if (finding.risk_reduction_score != null) {return finding.risk_reduction_score}
-  const map: Record<string, number> = { critical: 90, high: 65, medium: 35, low: 10, info: 5 }
-  return map[finding.severity] || 0
-}
-
-const computePredictedScore = (currentScore: number, finding: Finding): number => {
-  if (finding.predicted_score_after_fix != null) {return finding.predicted_score_after_fix}
-  const reduction = computeRiskReduction(finding)
-  const improvement = Math.round((reduction / 100) * (100 - currentScore) * 0.3)
-  return Math.min(100, currentScore + improvement)
-}
+const computePredictedScore = (currentScore: number, finding: Finding): number =>
+  finding.predicted_score_after_fix ?? currentScore
 
 const severityBorderColors: Record<string, string> = {
   critical: "border-l-red-500",
@@ -77,9 +54,10 @@ export function FindingDetailsDrawer({
   if (!finding) {return null}
 
   const severityColor = getSeverityColor(finding.severity)
-  const riskReduction = computeRiskReduction(finding)
+  const riskReduction = finding.risk_reduction_score
   const predictedScore = computePredictedScore(currentScore, finding)
   const improvement = predictedScore - currentScore
+  const hasSecurityProjection = finding.predicted_score_after_fix != null
   const repoPath = sanitizePath(finding.file_path)
   const severityBorder = severityBorderColors[finding.severity] || "border-l-gray-500"
 
@@ -163,13 +141,25 @@ export function FindingDetailsDrawer({
                     </h2>
                     <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
-                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Category</div>
-                        <div className="text-xs font-medium text-white/70 capitalize truncate">{finding.category}</div>
+                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Severity</div>
+                        <div className={cn("text-xs font-semibold uppercase", severityColor.text)}>{finding.severity}</div>
                       </div>
                       <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
-                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Scanner</div>
+                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Detection source</div>
                         <div className="text-xs font-medium text-white/70 truncate">
-                          {finding.scanner_name || "DevArchAI"}
+                          {finding.scanner_name || (finding.detection_source === "devarchai_scanner" ? "DevArchAI scanner" : "DevArchAI rules")}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
+                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Rule ID</div>
+                        <div className="text-xs font-medium text-white/70 font-mono truncate">{finding.scanner_rule_id || finding.rule_id}</div>
+                      </div>
+                      <div className="rounded-lg border border-indigo-500/10 bg-indigo-500/5 p-2.5">
+                        <div className="text-[10px] text-indigo-300/50 uppercase tracking-wider mb-1">DevArchAI analysis</div>
+                        <div className="text-xs font-medium text-indigo-200/80">
+                          {finding.analysis_status === "completed"
+                            ? finding.ai_generated ? "AI recommendation" : "Knowledge guidance"
+                            : finding.analysis_status === "provider_unavailable" ? "Provider unavailable" : "Not analyzed"}
                         </div>
                       </div>
                       <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
@@ -210,20 +200,18 @@ export function FindingDetailsDrawer({
                           )}
                         </div>
                       )}
-                      <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
-                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Est. Fix Time</div>
-                        <div className="text-xs font-medium text-white/70">{estimateFixTime(finding)}</div>
-                      </div>
-                      <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
-                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Risk Reduction</div>
-                        <div className={cn(
-                          "text-xs font-bold",
-                          riskReduction >= 60 ? "text-emerald-400" :
-                          riskReduction >= 30 ? "text-yellow-400" : "text-blue-400"
-                        )}>
-                          +{riskReduction}%
+                      {finding.estimated_fix_time && (
+                        <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
+                          <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Estimated fix time</div>
+                          <div className="text-xs font-medium text-white/70">{finding.estimated_fix_time}</div>
                         </div>
-                      </div>
+                      )}
+                      {riskReduction != null && (
+                        <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
+                          <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Estimated risk reduction</div>
+                          <div className="text-xs font-bold text-indigo-300">{riskReduction}%</div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -383,7 +371,9 @@ export function FindingDetailsDrawer({
                     <div className="rounded-xl border border-purple-500/20 bg-purple-500/5 p-4">
                       <div className="flex items-center gap-2 mb-2">
                         <MessageSquare className="w-4 h-4 text-purple-400" />
-                        <h4 className="text-xs font-semibold text-purple-300 uppercase tracking-wider">AI Explanation</h4>
+                        <h4 className="text-xs font-semibold text-purple-300 uppercase tracking-wider">
+                          {finding.explanation_source === 'ai_generated' ? 'AI-generated explanation' : 'DevArchAI analysis'}
+                        </h4>
                       </div>
                       <p className="text-sm text-purple-200/70 leading-relaxed">{finding.ai_explanation}</p>
                       <AISourceBadge
@@ -396,7 +386,7 @@ export function FindingDetailsDrawer({
                   )}
 
                   {/* 8b. Documentation Sources (strict provenance) */}
-                  {((finding.sources && finding.sources.length > 0) || finding.documentation_status) && (
+                  {((finding.sources && finding.sources.length > 0) || finding.documentation_status || finding.documentation_source) && (
                     <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
                       <div className="flex items-center gap-2 mb-3">
                         <BookOpen className="w-4 h-4 text-white/30" />
@@ -457,7 +447,7 @@ export function FindingDetailsDrawer({
                           { icon: ScanSearch, label: "Scanner Detection", description: `Identified by ${finding.scanner_name || "DevArchAI"}${finding.scanner_rule_id ? ` (rule: ${finding.scanner_rule_id})` : ""}`, active: true },
                           { icon: GitMerge, label: "Finding Normalization", description: "Standardized into common format across scanners", active: true },
                           { icon: Search, label: "AI Analysis", description: "Deep security context analysis", active: !!finding.ai_explanation },
-                          { icon: Zap, label: "Risk Scoring", description: `${finding.severity.toUpperCase()} severity — ${computeRiskReduction(finding)}% risk reduction if fixed`, active: true },
+                          { icon: Zap, label: "Risk Scoring", description: `${finding.severity.toUpperCase()} severity`, active: true },
                           { icon: Shield, label: "Business Impact", description: finding.business_impact || finding.impact || "Contextual business risk assessment", active: !!finding.business_impact },
                           { icon: Sparkles, label: "Fix Generation", description: "AI-powered remediation", active: !!finding.fix_code },
                           { icon: GitPullRequest, label: "One-Click PR", description: "Create patch PR with a single click", active: true },
@@ -507,6 +497,7 @@ export function FindingDetailsDrawer({
                   </div>
 
                   {/* 11. Security Improvement */}
+                  {hasSecurityProjection && (
                   <div className="rounded-xl border border-white/5 bg-gradient-to-br from-indigo-950/30 to-slate-900/50 p-5">
                     <div className="flex items-center gap-2 mb-4">
                       <TrendingUp className="w-4 h-4 text-indigo-400" />
@@ -535,6 +526,7 @@ export function FindingDetailsDrawer({
                       </div>
                     </div>
                   </div>
+                  )}
                 </div>
               </div>
 

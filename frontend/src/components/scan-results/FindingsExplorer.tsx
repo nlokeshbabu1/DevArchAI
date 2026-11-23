@@ -51,22 +51,19 @@ function getSourceColor(source: string): string {
   return SOURCE_COLORS[source] ?? "bg-white/10 text-white/50 border-white/10"
 }
 
-function remediationLabel(finding: Finding): string {
-  const status = finding.remediation_status
-  if (status === 'FIX_AVAILABLE') {return 'Fix available'}
-  if (status === 'AI_SUGGESTED') {return 'AI suggested'}
-  if (status === 'MANUAL_REMEDIATION') {return 'Manual'}
-  if (status === 'NOT_SUPPORTED') {return '—'}
-  if (finding.fix_code) {return 'Suggested'}
-  return '—'
+function analysisLabel(finding: Finding): string {
+  if (finding.analysis_status === 'completed') {
+    return finding.ai_generated ? 'AI analysis ready' : 'Knowledge guidance'
+  }
+  if (finding.analysis_status === 'provider_unavailable') {return 'Provider unavailable'}
+  if (finding.analysis_status === 'not_supported') {return 'Unsupported'}
+  return 'Not analyzed'
 }
 
-function remediationClass(finding: Finding): string {
-  const status = finding.remediation_status
-  if (status === 'FIX_AVAILABLE') {return 'text-emerald-400/80'}
-  if (status === 'AI_SUGGESTED') {return 'text-indigo-300/70'}
-  if (status === 'MANUAL_REMEDIATION') {return 'text-amber-300/70'}
-  return 'text-white/20'
+function analysisClass(finding: Finding): string {
+  if (finding.analysis_status === 'completed') {return 'text-emerald-300/80'}
+  if (finding.analysis_status === 'provider_unavailable') {return 'text-amber-300/80'}
+  return 'text-white/30'
 }
 
 const columns = [
@@ -78,7 +75,7 @@ const columns = [
   { key: "file", label: "File", width: "w-[120px]" },
   { key: "line", label: "Line", width: "w-[50px]" },
   { key: "confidence", label: "Conf.", width: "w-[50px]" },
-  { key: "status", label: "Status", width: "w-[70px]" },
+  { key: "status", label: "DevArchAI analysis", width: "w-[120px]" },
   { key: "actions", label: "", width: "w-[50px]" },
 ]
 
@@ -89,6 +86,7 @@ export const FindingsExplorer = memo(function FindingsExplorer({
   rawFindingsCount, sourceFilter = 'all', onSourceFilterChange,
 }: FindingsExplorerProps) {
   const [page, setPage] = useState(1)
+  const [technologyFilter, setTechnologyFilter] = useState('all')
   const perPage = 15
 
   const filtered = useMemo(() => {
@@ -115,6 +113,10 @@ export const FindingsExplorer = memo(function FindingsExplorer({
         }
         return true
       })
+    }
+
+    if (technologyFilter !== "all") {
+      result = result.filter(f => (f.technology || 'unknown') === technologyFilter)
     }
 
     if (searchQuery) {
@@ -147,7 +149,7 @@ export const FindingsExplorer = memo(function FindingsExplorer({
     }
 
     return result
-  }, [findings, severityFilter, sortBy, searchQuery])
+  }, [findings, severityFilter, sortBy, searchQuery, sourceFilter, technologyFilter])
 
   const totalPages = Math.ceil(filtered.length / perPage)
   const paged = filtered.slice((page - 1) * perPage, page * perPage)
@@ -157,6 +159,9 @@ export const FindingsExplorer = memo(function FindingsExplorer({
     { value: "file", label: "File" },
     { value: "category", label: "Category" },
   ]
+  const technologyOptions = Array.from(
+    new Set(findings.map(f => f.technology).filter((technology): technology is string => Boolean(technology))),
+  ).sort()
 
   return (
     <motion.div
@@ -218,6 +223,21 @@ export const FindingsExplorer = memo(function FindingsExplorer({
                 </select>
                 <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3 h-3 text-white/20 pointer-events-none" />
               </div>
+            )}
+            {technologyOptions.length > 0 && (
+              <select
+                value={technologyFilter}
+                onChange={e => { setTechnologyFilter(e.target.value); setPage(1) }}
+                className="h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-sm text-white/60 outline-none focus:border-indigo-500/40 transition-colors"
+                aria-label="Filter by technology"
+              >
+                <option value="all" className="bg-slate-900">All technologies</option>
+                {technologyOptions.map(technology => (
+                  <option key={technology} value={technology} className="bg-slate-900">
+                    {technology.replace(/_/g, ' ')}
+                  </option>
+                ))}
+              </select>
             )}
             <div className="relative">
               <ArrowUpDown className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/20 pointer-events-none" />
@@ -362,8 +382,8 @@ export const FindingsExplorer = memo(function FindingsExplorer({
                         )}
                       </td>
                       <td className="px-3 py-3">
-                        <span className={cn('text-[9px] font-medium', remediationClass(finding))}>
-                          {remediationLabel(finding)}
+                        <span className={cn('text-[9px] font-medium', analysisClass(finding))}>
+                          {analysisLabel(finding)}
                         </span>
                       </td>
                       <td className="px-3 py-3">

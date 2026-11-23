@@ -11,7 +11,7 @@ interface AISourcesProps {
 }
 
 const EMPTY_STATE: Record<string, string> = {
-  no_relevant_document: 'No matching documentation was found for this finding.',
+  no_relevant_document: 'No verified documentation source is currently available for this finding.',
   retrieval_unavailable: 'Documentation retrieval was unavailable when this was generated.',
   not_attempted: 'Static remediation guidance (no documentation lookup performed).',
 }

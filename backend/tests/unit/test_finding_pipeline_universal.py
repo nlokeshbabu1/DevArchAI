@@ -86,6 +86,7 @@ def test_remediation_status_not_fix_available_for_text_only():
     assert compute_remediation_status(f) != RemediationStatus.FIX_AVAILABLE
     assert f.metadata["remediation_status"] in {
         RemediationStatus.AI_SUGGESTED.value,
+        RemediationStatus.DEVARCHAI_GUIDANCE.value,
         RemediationStatus.MANUAL_REMEDIATION.value,
     }
 

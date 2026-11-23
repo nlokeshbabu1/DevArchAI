@@ -32,7 +32,9 @@ from app.services.usage_enforcement import (
 )
 from app.services.ai_job_service import source_display
 from app.services.finding_normalizer import enrich_finding_api_payload
+from app.services.scan_result_metrics import aggregate_severity, aggregate_top_files, severity_key
 from app.services.ai_source_provenance import (
+    DOC_STATUS_NO_RELEVANT_DOCUMENT,
     documentation_status_display,
     normalize_sources,
 )
@@ -494,10 +496,7 @@ async def get_scan_status(
     }
 
 
-def _severity_key(finding: Any) -> str:
-    """Return the normalized lowercase severity bucket for a finding."""
-    sev = finding.severity.value if hasattr(finding.severity, "value") else str(finding.severity)
-    return (sev or "info").lower()
+_severity_key = severity_key
 
 
 SEVERITY_BUCKETS = ("critical", "high", "medium", "low", "info")
@@ -576,9 +575,7 @@ async def get_scan_results(
 
     # Count by severity. All five buckets are always present (zero-filled) so
     # consumers can rely on total == sum(severity_counts.values()).
-    severity_counts = {bucket: 0 for bucket in SEVERITY_BUCKETS}
-    for f in findings:
-        severity_counts[_severity_key(f)] = severity_counts.get(_severity_key(f), 0) + 1
+    severity_counts = aggregate_severity(findings)
 
     # Get AI suggestions
     from app.models.ai_suggestion import AISuggestion
@@ -740,18 +737,7 @@ async def get_scan_results(
     # counts, no duplication with technology_details).
     risk_distribution = {bucket: severity_counts.get(bucket, 0) for bucket in SEVERITY_BUCKETS}
 
-    # Build top_files (files sorted by findings count, deduplicated)
-    file_findings_map: dict[str, dict] = {}
-    for f in findings:
-        fp = f.file_path or ""
-        if not fp:
-            continue
-        if fp not in file_findings_map:
-            file_findings_map[fp] = {"file_path": fp, "findings_count": 0, "severities": {}}
-        file_findings_map[fp]["findings_count"] += 1
-        sev = f.severity.value if hasattr(f.severity, "value") else str(f.severity)
-        file_findings_map[fp]["severities"][sev] = file_findings_map[fp]["severities"].get(sev, 0) + 1
-    top_files = sorted(file_findings_map.values(), key=lambda x: x["findings_count"], reverse=True)[:15]
+    top_files = aggregate_top_files(findings)
 
     return {
         "scan_id": str(scan.id),
@@ -839,6 +825,21 @@ async def get_scan_results(
                 else (f.references or []),
                 "evidence": f.evidence,
                 "technology": _detect_finding_technology(f),
+                "analysis_status": (
+                    "completed" if str(f.id) in job_by_finding and job_by_finding[str(f.id)].status == "completed"
+                    else "provider_unavailable" if str(f.id) in job_by_finding and job_by_finding[str(f.id)].status == "failed"
+                    else "not_started"
+                ),
+                "explanation_source": (
+                    "ai_generated" if f.ai_generated else "devarchai_knowledge"
+                ),
+                "remediation_source": (
+                    "ai_generated" if f.ai_generated else "devarchai_knowledge"
+                ),
+                "documentation_source": (
+                    source_display(job_by_finding[str(f.id)].source)
+                    if str(f.id) in job_by_finding else None
+                ),
                 "ai_source": (
                     job_by_finding[str(f.id)].source if str(f.id) in job_by_finding else None
                 ),
@@ -848,12 +849,12 @@ async def get_scan_results(
                 "documentation_status": (
                     job_by_finding[str(f.id)].documentation_status
                     if str(f.id) in job_by_finding
-                    else None
+                    else DOC_STATUS_NO_RELEVANT_DOCUMENT
                 ),
                 "documentation_status_display": documentation_status_display(
                     job_by_finding[str(f.id)].documentation_status
                     if str(f.id) in job_by_finding
-                    else None
+                    else DOC_STATUS_NO_RELEVANT_DOCUMENT
                 ),
                 "sources": (
                     normalize_sources(job_by_finding[str(f.id)].sources)

@@ -198,23 +198,10 @@ export function DetectionCoverage({ scannerExecutions = [], findings = [], detec
       techSet.add(tech.toLowerCase().replace(/[\s-]+/g, "_"))
     }
 
-    // Also add technologies implied by scanner executions
-    for (const exec of scannerExecutions) {
-      const techInfo = TECH_REGISTRY.find(t => t.scannerIds.includes(exec.scanner_id))
-      if (techInfo) {
-        techSet.add(techInfo.key)
-      }
-    }
-
-    // If secrets scanner ran, add secrets
-    if (scannerExecutions.some(e => e.scanner_id === "gitleaks")) {
-      techSet.add("secrets")
-    }
-
-    // If dependency scanners ran, add dependencies
-    if (scannerExecutions.some(e => ["npm_audit", "pip_audit", "govulncheck", "dependency_check"].includes(e.scanner_id))) {
-      techSet.add("dependencies")
-    }
+    // Scanner execution records describe health, not technology detection.
+    // Technology cards are owned by the backend detected/coverage dataset.
+    // Adding every scanner's supported technologies here caused summary counts
+    // to disagree with the coverage cards.
 
     // Build a map of backend-provided technology details
     const techDetailsMap = new Map<string, typeof technologyDetails[number]>()
