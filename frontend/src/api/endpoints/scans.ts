@@ -130,6 +130,16 @@ export const scansApi = {
     return response.data;
   },
 
+  regenerateFindingPatch: async (findingId: string): Promise<{
+    finding_id: string
+    patch_status: string
+    unified_diff?: string | null
+    reason?: string | null
+  }> => {
+    const response = await apiClient.post(`/findings/${findingId}/remediation/regenerate`)
+    return response.data
+  },
+
   /**
    * Cancel running scan
    */

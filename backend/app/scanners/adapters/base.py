@@ -9,6 +9,24 @@ from typing import Any
 from app.rule_engine.base import RuleFinding
 
 
+class ScannerOutputError(ValueError):
+    """Structured error raised when scanner output cannot be normalized."""
+
+    def __init__(self, scanner_id: str, message: str, *, output_type: str | None = None):
+        super().__init__(message)
+        self.scanner_id = scanner_id
+        self.code = "invalid_scanner_output"
+        self.output_type = output_type
+
+    def diagnostic(self) -> dict[str, str | None]:
+        return {
+            "code": self.code,
+            "scanner_id": self.scanner_id,
+            "message": str(self),
+            "output_type": self.output_type,
+        }
+
+
 class BaseScannerAdapter(ABC):
     """Abstract base class for external scanner integration."""
 

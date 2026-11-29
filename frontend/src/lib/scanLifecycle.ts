@@ -1,5 +1,17 @@
 import type { ScanStage, StageMetadata, TechnologyResult } from '../types'
 
+export type ScanCompletionPresentation = 'complete' | 'enriching' | 'partial'
+
+export function getScanCompletionPresentation(
+  scanStatus: string | null | undefined,
+  aiStatus: string | null | undefined,
+): ScanCompletionPresentation {
+  if (scanStatus === 'failed') {return 'partial'}
+  if (aiStatus === 'failed') {return 'partial'}
+  if (aiStatus === 'pending' || aiStatus === 'queued' || aiStatus === 'processing') {return 'enriching'}
+  return 'complete'
+}
+
 const LEGACY_STAGE_MAP: Record<string, ScanStage> = {
   repository_connection: 'connecting_repository',
   clone: 'cloning',

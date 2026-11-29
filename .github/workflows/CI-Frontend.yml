@@ -164,7 +164,7 @@ jobs:
     name: Docker Build and Push
     needs: build-artifact
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && contains(github.ref, 'refs/heads/main')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' && contains(github.ref, 'refs/heads/main')
 
     permissions:
       contents: read

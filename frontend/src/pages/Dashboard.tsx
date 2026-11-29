@@ -113,7 +113,10 @@ export function Dashboard() {
     }
   }, [summary])
 
-  const summaryScore = getValidScore({ overall_score: summary?.average_score })
+  const summaryScore = getValidScore({
+    security_score: summary?.security_score,
+    overall_score: summary?.average_score,
+  })
   const recentScoreValues = recentScans.reduce<number[]>((scores, scan) => {
     const scanScore = getValidScore(scan)
     if (scanScore !== null) {scores.push(scanScore)}

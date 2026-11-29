@@ -50,6 +50,7 @@ export type DocumentationStatus =
   | 'not_attempted'
 
 export interface Finding {
+  finding_identity?: string
   id?: string
   message?: string
   rule_id: string

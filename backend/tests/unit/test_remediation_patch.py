@@ -203,6 +203,12 @@ class TestHashAndDiff:
         assert h1 == h2
         assert h1 != file_content_hash(GO_DOCKERFILE + "\n")
 
+    def test_apply_preserves_crlf_line_endings(self):
+        original = GO_DOCKERFILE.replace("\n", "\r\n")
+        updated = original.replace("ENTRYPOINT [\"/server\"]", "USER 65532:65532\r\nENTRYPOINT [\"/server\"]")
+        diff = build_unified_diff("Dockerfile", original, updated)
+        assert apply_unified_diff(original, diff) == updated
+
 
 def test_allow_full_file_flag_from_llm_is_ignored():
     """LLM-only allow_full_file must not bypass diff requirement."""

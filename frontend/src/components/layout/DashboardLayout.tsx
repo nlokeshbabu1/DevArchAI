@@ -299,7 +299,7 @@ export function Layout({ children }: LayoutProps) {
       {/* Main content area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top navigation bar */}
-        <header className="flex items-center justify-between h-16 px-6 border-b border-white/10 bg-background/80 backdrop-blur-xl">
+        <header className="relative z-30 flex items-center justify-between h-16 px-6 border-b border-white/10 bg-background/80 backdrop-blur-xl">
           <div className="flex items-center gap-4 flex-1">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -369,7 +369,7 @@ export function Layout({ children }: LayoutProps) {
               <AnimatePresence>
                 {headerMenuOpen && (
                   <motion.div
-                    className="absolute right-0 top-full mt-2 w-72 bg-card border border-white/10 rounded-lg shadow-xl overflow-hidden z-50"
+                    className="absolute right-0 top-full mt-2 w-72 bg-card border border-white/10 rounded-lg shadow-xl overflow-hidden z-40"
                     initial={{ opacity: 0, y: -8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}

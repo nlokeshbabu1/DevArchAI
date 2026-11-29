@@ -25,6 +25,7 @@ interface FindingDetailsDrawerProps {
   onCopyFix: (code: string) => void
   onDownloadPatch: (finding: Finding) => void
   onCreatePR: (finding: Finding) => void
+  onRegeneratePatch?: (findingId: string) => void
 }
 
 interface PRConfirmation {
@@ -44,9 +45,18 @@ const severityBorderColors: Record<string, string> = {
   info: "border-l-gray-500",
 }
 
+function analysisStatusLabel(finding: Finding): string {
+  if (finding.analysis_status === "completed") {
+    return finding.ai_generated ? "AI analysis completed" : "Rule-based guidance completed"
+  }
+  if (finding.analysis_status === "provider_unavailable") {return "Analysis unavailable"}
+  if (finding.analysis_status === "not_supported") {return "Analysis not supported"}
+  return "Analysis pending"
+}
+
 export function FindingDetailsDrawer({
   finding, isOpen, onClose, currentScore,
-  onCopyFix, onDownloadPatch, onCreatePR
+  onCopyFix, onDownloadPatch, onCreatePR, onRegeneratePatch
 }: FindingDetailsDrawerProps) {
   const [copied, setCopied] = useState(false)
   const [prConfirm, setPrConfirm] = useState<PRConfirmation | null>(null)
@@ -157,9 +167,7 @@ export function FindingDetailsDrawer({
                       <div className="rounded-lg border border-indigo-500/10 bg-indigo-500/5 p-2.5">
                         <div className="text-[10px] text-indigo-300/50 uppercase tracking-wider mb-1">DevArchAI analysis</div>
                         <div className="text-xs font-medium text-indigo-200/80">
-                          {finding.analysis_status === "completed"
-                            ? finding.ai_generated ? "AI recommendation" : "Knowledge guidance"
-                            : finding.analysis_status === "provider_unavailable" ? "Provider unavailable" : "Not analyzed"}
+                          {analysisStatusLabel(finding)}
                         </div>
                       </div>
                       <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
@@ -299,6 +307,18 @@ export function FindingDetailsDrawer({
                       <h4 className="text-xs font-semibold text-cyan-300 uppercase tracking-wider">
                         Stored remediation patch
                       </h4>
+                      {['patch_rejected', 'stale_patch', 'regeneration_required'].includes(String(
+                        finding.patch_status ||
+                        (finding.processing_metadata?.remediation as { patch_status?: string })?.patch_status || ''
+                      )) && (
+                        <div className="rounded-lg border border-red-400/20 bg-red-400/10 p-3">
+                          <p className="text-xs font-semibold text-red-200">Patch could not be applied safely</p>
+                          <p className="mt-1 text-xs leading-relaxed text-red-200/70">The source context changed or the generated diff did not match the target file. The original file was preserved.</p>
+                          {onRegeneratePatch && <Button variant="secondary" size="sm" className="mt-3" onClick={() => onRegeneratePatch(finding.id ?? finding.rule_id)}>
+                            Regenerate against source
+                          </Button>}
+                        </div>
+                      )}
                       <p className="text-xs text-white/60">
                         Status:{' '}
                         <span className="text-cyan-200 font-medium">
@@ -367,7 +387,7 @@ export function FindingDetailsDrawer({
                   )}
 
                   {/* 8. AI Explanation */}
-                  {finding.ai_explanation && (
+                  {finding.ai_explanation && finding.analysis_status === "completed" && (
                     <div className="rounded-xl border border-purple-500/20 bg-purple-500/5 p-4">
                       <div className="flex items-center gap-2 mb-2">
                         <MessageSquare className="w-4 h-4 text-purple-400" />
@@ -416,7 +436,7 @@ export function FindingDetailsDrawer({
                             className="flex items-center gap-2 text-xs text-indigo-400 hover:text-indigo-300 transition-colors"
                           >
                             <ExternalLink className="w-3 h-3 shrink-0" />
-                            Official Documentation
+                            Verified reference
                           </a>
                         )}
                         {finding.references?.filter((ref): ref is string => !!ref).map((ref, idx) => (
@@ -442,11 +462,17 @@ export function FindingDetailsDrawer({
                       <h4 className="text-xs font-semibold text-white/50 uppercase tracking-wider">Analysis Pipeline</h4>
                     </div>
                     <div className="relative">
-                      {(() => {
+                        {(() => {
+                        const analysisCompleted = finding.analysis_status === "completed"
+                        const analysisDescription = analysisCompleted
+                          ? (finding.ai_generated ? "AI security context analysis completed" : "Rule-based guidance completed")
+                          : finding.analysis_status === "provider_unavailable"
+                            ? "AI provider was unavailable for this finding"
+                            : "Waiting for persisted analysis results"
                         const stages = [
                           { icon: ScanSearch, label: "Scanner Detection", description: `Identified by ${finding.scanner_name || "DevArchAI"}${finding.scanner_rule_id ? ` (rule: ${finding.scanner_rule_id})` : ""}`, active: true },
                           { icon: GitMerge, label: "Finding Normalization", description: "Standardized into common format across scanners", active: true },
-                          { icon: Search, label: "AI Analysis", description: "Deep security context analysis", active: !!finding.ai_explanation },
+                          { icon: Search, label: "AI Analysis", description: analysisDescription, active: analysisCompleted },
                           { icon: Zap, label: "Risk Scoring", description: `${finding.severity.toUpperCase()} severity`, active: true },
                           { icon: Shield, label: "Business Impact", description: finding.business_impact || finding.impact || "Contextual business risk assessment", active: !!finding.business_impact },
                           { icon: Sparkles, label: "Fix Generation", description: "AI-powered remediation", active: !!finding.fix_code },

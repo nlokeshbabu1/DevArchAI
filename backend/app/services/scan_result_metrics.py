@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Any
+import hashlib
 
 SEVERITY_BUCKETS = ("critical", "high", "medium", "low", "info")
 
@@ -17,6 +18,25 @@ def severity_key(finding: Any) -> str:
     value = value.value if hasattr(value, "value") else value
     value = str(value or "info").lower()
     return value if value in SEVERITY_BUCKETS else "info"
+
+
+def canonical_finding_identity(finding: Any) -> str:
+    """Return a stable identity for one normalized rule occurrence.
+
+    Scanner names are intentionally excluded: cross-scanner observations of
+    the same rule/location are merged by the existing deduplicator. Resource,
+    package, CVE and line data remain part of the identity so repeated rule
+    IDs in different resources are not collapsed.
+    """
+    values = (
+        str(getattr(finding, "rule_id", "") or "").strip().lower(),
+        str(getattr(finding, "file_path", "") or "").strip().replace("\\", "/").lstrip("/").removeprefix("./").lower(),
+        str(getattr(finding, "line_number", "") or "").strip(),
+        str(getattr(finding, "resource_name", "") or "").strip().lower(),
+        str(getattr(finding, "package", "") or "").strip().lower(),
+        str(getattr(finding, "cve", "") or "").strip().lower(),
+    )
+    return hashlib.sha256("|".join(values).encode("utf-8")).hexdigest()[:24]
 
 
 def aggregate_severity(findings: Iterable[Any]) -> dict[str, int]:

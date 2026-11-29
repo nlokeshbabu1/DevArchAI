@@ -46,6 +46,7 @@ async def generate_scan_time_patch_for_finding(
     finding: Any,
     file_loader: Any | None,
     job_id: str | None = None,
+    force_regenerate: bool = False,
 ) -> dict[str, Any]:
     """
     Generate and validate a unified diff for one finding. Never raises.
@@ -69,7 +70,7 @@ async def generate_scan_time_patch_for_finding(
         line_number=line_number,
     )
 
-    if prior.get("idempotency_key") == idem_key:
+    if not force_regenerate and prior.get("idempotency_key") == idem_key:
         terminal = {
             PatchGenerationStatus.PATCH_GENERATED.value,
             PatchGenerationStatus.VALIDATION_PASSED.value,
@@ -178,6 +179,9 @@ async def generate_scan_time_patch_for_finding(
                     "validation_results": validation_results,
                     "provider": str(getattr(settings, "LLM_PROVIDER", "unknown")),
                     "generated_at": utc_now_iso(),
+                    "source_file_path": rel_path,
+                    "source_revision": commit_sha,
+                    "finding_id": finding_id,
                     "llm_call": "scan_time_patch",
                 }
 
@@ -196,6 +200,9 @@ async def generate_scan_time_patch_for_finding(
                 "skip_reason": reason,
                 "manual_guidance": result.get("manual_guidance") or "",
                 "generated_at": utc_now_iso(),
+                "source_file_path": rel_path,
+                "source_revision": commit_sha,
+                "finding_id": finding_id,
                 "llm_call": "scan_time_patch",
             }
         except Exception as exc:
@@ -222,6 +229,9 @@ async def generate_scan_time_patch_for_finding(
         "safely_remediable": False,
         "skip_reason": last_error or "Patch generation failed",
         "generated_at": utc_now_iso(),
+        "source_file_path": rel_path,
+        "source_revision": commit_sha,
+        "finding_id": finding_id,
     }
 
 

@@ -9,8 +9,8 @@ import { DetectionCoverage } from "./DetectionCoverage"
 import { EmptyState } from "./EmptyState"
 import { FindingDetailsDrawer } from "./FindingDetailsDrawer"
 import { FindingsExplorer } from "./FindingsExplorer"
-import { RiskDistribution } from "./RiskDistribution"
-import { ScannerExecutionTable } from "./ScannerExecutionTable"
+import { SecurityAnalytics } from "./SecurityAnalytics"
+import { ScannerExecutionTable, ScannerFailureWarning } from "./ScannerExecutionTable"
 import { SecurityHero } from "./SecurityHero"
 import { TopAffectedFiles } from "./TopAffectedFiles"
 
@@ -18,6 +18,8 @@ import { TopAffectedFiles } from "./TopAffectedFiles"
 interface ScanResultData {
   id?: string
   ai_status?: "pending" | "queued" | "processing" | "completed" | "failed"
+  completion_state?: "completed" | "partial" | "ai_enrichment_pending" | "ai_enrichment_running"
+  security_grade_status?: "final" | "provisional"
   status?: string
   scan_id?: string
   overall_score?: number
@@ -68,6 +70,7 @@ interface ScanResultsDashboardProps {
   onFindFix: (findingId: string) => void
   onGenerateFix: (findingId: string) => void
   onCreatePR: (findingId: string) => void
+  onRegeneratePatch?: (findingId: string) => void
   onBatchCreatePR?: (findingIds: string[]) => void
   hideHeaderActions?: boolean
 }
@@ -76,11 +79,13 @@ export function ScanResultsDashboard({
   result, repoName, findings,
   severityFilter, sortBy, expandedFinding, searchQuery,
   onSeverityFilterChange, onSortByChange, onExpandedFindingChange,
-  onSearchQueryChange, onRescan, onCreatePR,
+  onSearchQueryChange, onRescan, onCreatePR, onRegeneratePatch,
 }: ScanResultsDashboardProps) {
   const [drawerFindingId, setDrawerFindingId] = useState<string | null>(null)
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
   const [sourceFilter, setSourceFilter] = useState('all')
+  const [technologyFilter, setTechnologyFilter] = useState('all')
+  const [filePathFilter, setFilePathFilter] = useState<string | null>(null)
   const isEmpty = findings.length === 0
 
   const scoreData = {
@@ -91,8 +96,9 @@ export function ScanResultsDashboard({
 
   const rawFindingsCount = useMemo(() => {
     if (!result.scanner_executions) {return undefined}
-    return result.scanner_executions.reduce((sum: number, e: any) => sum + (e.findings_count || 0), 0)
-  }, [result.scanner_executions])
+    const scannerFindings = result.scanner_executions.reduce((sum: number, e: any) => sum + (e.findings_count || 0), 0)
+    return Math.max(scannerFindings, result.findings_count ?? 0)
+  }, [result.scanner_executions, result.findings_count])
 
   const filesScanned = useMemo(() => {
     if (result.files_analyzed != null && result.files_analyzed > 0) {return result.files_analyzed}
@@ -105,14 +111,6 @@ export function ScanResultsDashboard({
     return new Set(findings.map(f => f.rule_id).filter(Boolean)).size
   }, [result.rules_executed, findings])
 
-  const riskDistribution = useMemo(() => {
-    const counts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 }
-    for (const f of findings) {
-      const sev = (f.severity ?? "").toLowerCase()
-      if (sev in counts) {counts[sev as keyof typeof counts]++}
-    }
-    return counts
-  }, [findings])
   const topFiles = result.top_files || []
 
   const filteredByCategory = useMemo(() => {
@@ -157,7 +155,9 @@ export function ScanResultsDashboard({
 
   const handleCreatePR = (finding: any) => onCreatePR(finding.id ?? finding.rule_id)
   const handleFileSelect = (filePath: string) => {
-    onSearchQueryChange(filePath)
+    setFilePathFilter(filePath)
+    setTechnologyFilter('all')
+    onSearchQueryChange('')
     document.getElementById("findings-explorer")?.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
@@ -172,7 +172,7 @@ export function ScanResultsDashboard({
           branch={result.branch}
           commitHash={result.commit_hash}
           completedAt={result.completed_at}
-          status={result.status}
+            status={result.completion_state || result.status}
           analysisDuration={result.analysis_duration_seconds}
         />
 
@@ -187,22 +187,28 @@ export function ScanResultsDashboard({
           />
         ) : (
           <>
+            {result.scanner_executions && <ScannerFailureWarning executions={result.scanner_executions} />}
             {/* ===== SECTION 2: Technology Coverage ===== */}
             <DetectionCoverage
               scannerExecutions={result.scanner_executions}
               findings={findings}
               detectedTechnologies={result.detected_technologies}
               technologyDetails={result.technology_details}
+              onTechnologySelect={(technology) => {
+                const nextTechnology = technology || 'all'
+                setTechnologyFilter((current) => current === nextTechnology ? 'all' : nextTechnology)
+                setFilePathFilter(null)
+                document.getElementById("findings-explorer")?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }}
             />
 
-            {/* ===== SECTION 3: Security overview + affected files ===== */}
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.65fr)] gap-4">
-              <RiskDistribution
-                riskDistribution={riskDistribution}
-                totalFindings={findings.length}
-              />
-              <TopAffectedFiles topFiles={topFiles} onFileSelect={handleFileSelect} />
-            </div>
+            {/* ===== SECTION 3: Security analytics + affected files ===== */}
+            <SecurityAnalytics
+              findings={findings}
+              scannerExecutions={result.scanner_executions}
+              onSeveritySelect={(severity) => onSeverityFilterChange(severityFilter === severity ? 'all' : severity)}
+            />
+            <TopAffectedFiles topFiles={topFiles} onFileSelect={handleFileSelect} />
 
             {/* ===== SECTION 4: Security Findings ===== */}
             <div className="space-y-4">
@@ -228,6 +234,13 @@ export function ScanResultsDashboard({
                 rawFindingsCount={rawFindingsCount}
                 sourceFilter={sourceFilter}
                 onSourceFilterChange={setSourceFilter}
+                technologyFilter={technologyFilter}
+                onTechnologyFilterChange={(value) => {
+                  setTechnologyFilter(value)
+                  setFilePathFilter(null)
+                }}
+                filePathFilter={filePathFilter}
+                onFilePathFilterChange={setFilePathFilter}
                 />
                 </div>
             </div>
@@ -269,6 +282,7 @@ export function ScanResultsDashboard({
         onCopyFix={handleCopyFix}
         onDownloadPatch={handleDownloadPatch}
         onCreatePR={handleCreatePR}
+        onRegeneratePatch={onRegeneratePatch}
       />
     </div>
   )

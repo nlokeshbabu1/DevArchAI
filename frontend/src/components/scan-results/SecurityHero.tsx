@@ -19,6 +19,15 @@ export function SecurityHero({
   scoreData: _scoreData, repoName, branch, commitHash, completedAt,
   status, analysisDuration
 }: SecurityHeroProps) {
+  const isEnriching = status === "ai_enrichment_pending" || status === "ai_enrichment_running"
+  const isPartial = status === "partial"
+  const statusLabel = isEnriching
+    ? "Static Scan Complete — Enriching with AI..."
+    : status === "partial"
+      ? "Static Scan Complete — Partial Results"
+      : status === "completed"
+        ? "Scan complete"
+        : status || "Scan result"
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -35,9 +44,13 @@ export function SecurityHero({
             <div className="min-w-0">
               <h1 className="text-sm font-semibold text-white/90 truncate">{repoName}</h1>
               <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-white/40">
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-emerald-300">
+                  <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 ${
+                    isEnriching || isPartial
+                      ? "border-amber-500/25 bg-amber-500/10 text-amber-300"
+                      : "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
+                  }`}>
                   <CheckCircle2 className="h-3 w-3" />
-                  {status === "completed" ? "Scan complete" : status || "Scan result"}
+                  {statusLabel}
                 </span>
                 <span className="font-mono px-1.5 py-0.5 rounded border border-white/[0.08] bg-white/[0.04] text-indigo-300/80">
                   {branch || 'main'}

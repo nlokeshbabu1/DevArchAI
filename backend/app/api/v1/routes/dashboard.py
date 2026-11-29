@@ -70,7 +70,9 @@ async def get_dashboard_summary(
 
     # Calculate average score
     scores = [s.overall_score for s in scans if s.overall_score is not None]
+    security_scores = [s.security_score for s in scans if s.security_score is not None]
     average_score = sum(scores) / len(scores) if scores else 0
+    average_security_score = sum(security_scores) / len(security_scores) if security_scores else None
 
     return {
         "total_scans": len(scans),
@@ -79,6 +81,9 @@ async def get_dashboard_summary(
         "critical_findings": critical_count,
         "ai_suggestions": ai_suggestions_count,
         "average_score": round(average_score, 2),
+        # Authoritative value for widgets labelled Security Score. Keep the
+        # legacy composite average for existing consumers.
+        "security_score": round(average_security_score, 2) if average_security_score is not None else None,
     }
 
 

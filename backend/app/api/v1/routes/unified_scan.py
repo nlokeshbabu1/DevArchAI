@@ -32,7 +32,7 @@ from app.services.usage_enforcement import (
 )
 from app.services.ai_job_service import source_display
 from app.services.finding_normalizer import enrich_finding_api_payload
-from app.services.scan_result_metrics import aggregate_severity, aggregate_top_files, severity_key
+from app.services.scan_result_metrics import aggregate_severity, aggregate_top_files, canonical_finding_identity, severity_key
 from app.services.ai_source_provenance import (
     DOC_STATUS_NO_RELEVANT_DOCUMENT,
     documentation_status_display,
@@ -739,6 +739,17 @@ async def get_scan_results(
 
     top_files = aggregate_top_files(findings)
 
+    ai_status = scan.ai_status or "completed"
+    completion_state = (
+        "completed"
+        if ai_status == "completed"
+        else "partial"
+        if ai_status == "failed"
+        else "ai_enrichment_running"
+        if ai_status == "processing"
+        else "ai_enrichment_pending"
+    )
+
     return {
         "scan_id": str(scan.id),
         "id": str(scan.id),
@@ -747,7 +758,10 @@ async def get_scan_results(
         "branch": scan.branch,
         "commit_hash": scan.commit_hash,
         "status": "completed",
-        "ai_status": scan.ai_status or "completed",
+        "ai_status": ai_status,
+        "completion_state": completion_state,
+        "is_fully_completed": completion_state == "completed",
+        "security_grade_status": "final" if completion_state == "completed" else "provisional",
         "overall_score": scan.overall_score,
         "security_score": scan.security_score,
         "scalability_score": scan.scalability_score,
@@ -789,6 +803,7 @@ async def get_scan_results(
                 f,
                 {
                 "id": str(f.id),
+                "finding_identity": canonical_finding_identity(f),
                 "rule_id": f.rule_id,
                 "rule_name": f.rule_name,
                 "severity": f.severity.value if hasattr(f.severity, "value") else str(f.severity),

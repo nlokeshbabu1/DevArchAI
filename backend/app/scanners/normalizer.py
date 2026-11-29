@@ -23,9 +23,11 @@ SEVERITY_MAP: dict[str, Severity] = {
 }
 
 
-def map_severity(external_severity: str | None) -> Severity:
+def map_severity(external_severity: str | int | float | None) -> Severity:
     """Map external severity string to DevArchAI Severity enum."""
     if not external_severity:
+        return Severity.INFO
+    if not isinstance(external_severity, str):
         return Severity.INFO
     return SEVERITY_MAP.get(external_severity.lower().strip(), Severity.INFO)
 

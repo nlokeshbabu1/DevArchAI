@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from app.rule_engine.base import Category, RuleFinding, Severity
-from app.scanners.adapters.base import BaseScannerAdapter
+from app.scanners.adapters.base import BaseScannerAdapter, ScannerOutputError
 from app.scanners.normalizer import detect_category, map_severity
 
 
@@ -45,21 +45,36 @@ class HadolintAdapter(BaseScannerAdapter):
                     capture_output=True, text=True, timeout=60,
                 )
                 if result.returncode not in (0, 1):
-                    continue
+                    raise RuntimeError(
+                        f"Hadolint exited with status {result.returncode}: "
+                        f"{result.stderr.strip()[:500]}"
+                    )
 
-                lines = result.stdout.strip().split("\n")
-                for line in lines:
-                    if not line.strip():
-                        continue
-                    try:
-                        entry = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
+                output = result.stdout.strip()
+                if not output:
+                    raise ScannerOutputError(self.scanner_id, "Hadolint returned empty JSON output")
+                try:
+                    decoded = json.loads(output)
+                except json.JSONDecodeError as exc:
+                    raise ScannerOutputError(self.scanner_id, f"Hadolint returned malformed JSON: {exc}") from exc
 
-                    rule_id = entry.get("code", "HADOLINT-UNKNOWN")
-                    severity_str = entry.get("level", "warning")
-                    message = entry.get("message", "")
+                entries = decoded if isinstance(decoded, list) else [decoded]
+                for index, entry in enumerate(entries):
+                    if not isinstance(entry, dict):
+                        raise ScannerOutputError(
+                            self.scanner_id,
+                            f"Hadolint finding at index {index} must be an object, got {type(entry).__name__}",
+                            output_type=type(entry).__name__,
+                        )
+
+                    rule_id = entry.get("code") or "HADOLINT-UNKNOWN"
+                    severity_str = entry.get("level") or "warning"
+                    message = entry.get("message") or ""
                     line_number = entry.get("line")
+                    if not isinstance(rule_id, str) or not isinstance(message, str):
+                        raise ScannerOutputError(self.scanner_id, f"Hadolint finding at index {index} has invalid fields")
+                    if line_number is not None and not isinstance(line_number, int):
+                        line_number = None
 
                     findings.append(RuleFinding(
                         rule_id=f"Hadolint/{rule_id}",
@@ -75,6 +90,6 @@ class HadolintAdapter(BaseScannerAdapter):
                         references=[f"https://github.com/hadolint/hadolint/wiki/{rule_id}"],
                     ))
             except (subprocess.TimeoutExpired, FileNotFoundError):
-                continue
+                raise
 
         return findings

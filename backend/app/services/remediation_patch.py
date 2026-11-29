@@ -60,9 +60,10 @@ def apply_unified_diff(original: str, diff_text: str) -> str:
         raise PatchValidationError("Empty unified diff")
     original_lines = original.splitlines(keepends=False)
     result_lines = _apply_unified_diff_lines(original_lines, diff_text)
-    trailing_newline = original.endswith("\n")
-    joined = "\n".join(result_lines)
-    return joined + ("\n" if trailing_newline else "")
+    line_ending = "\r\n" if "\r\n" in original and original.count("\n") == original.count("\r\n") else "\n"
+    trailing_newline = original.endswith(("\n", "\r"))
+    joined = line_ending.join(result_lines)
+    return joined + (line_ending if trailing_newline else "")
 
 
 def _parse_unified_diff_hunks(diff_text: str) -> list[tuple[int, list[tuple[str, str]]]]:

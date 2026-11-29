@@ -11,6 +11,7 @@ export interface DashboardSummary {
   critical_findings: number;
   ai_suggestions: number;
   average_score: number;
+  security_score?: number | null;
 }
 
 export interface RecentScan {

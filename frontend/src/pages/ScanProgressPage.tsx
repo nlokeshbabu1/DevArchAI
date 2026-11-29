@@ -20,6 +20,7 @@ import { SecurityScore } from '../components/ui/SecurityScore'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { Button, Card } from '../components/ui-animated'
 import { useScanWebSocket } from '../hooks/useScanWebSocket'
+import { getScanCompletionPresentation } from '../lib/scanLifecycle'
 import { cn, copyToClipboard } from '../lib/utils'
 import { useAuthStore } from '../stores/auth-store'
 import type { ScanStage, StageMetadata, SeverityCounts, ScanEvent } from '../types'
@@ -29,6 +30,8 @@ interface ScanResult {
   scan_id: string
   scan_status?: string
   ai_status?: 'pending' | 'queued' | 'processing' | 'completed' | 'failed'
+  completion_state?: 'completed' | 'partial' | 'ai_enrichment_pending' | 'ai_enrichment_running'
+  security_grade_status?: 'final' | 'provisional'
   repository_url: string
   repository_name?: string
   security_score: number
@@ -328,7 +331,7 @@ export function ScanProgressPage() {
     enabled: authReady && isValidScanId, retry: 3, staleTime: 0,
   })
 
-  const { data: result, isLoading: resultsLoading } = useQuery<ScanResult>({
+  const { data: result, isLoading: resultsLoading, refetch: refetchReport } = useQuery<ScanResult>({
     queryKey: ['scan-report', id],
     queryFn: async () => { if (!id) {throw new Error('No scan ID');} return (await scansApi.getScanResults(id)) as ScanResult },
     enabled: authReady && isValidScanId && !!scanState?.is_terminal && scanState.status === 'completed',
@@ -366,6 +369,7 @@ export function ScanProgressPage() {
 
   const effectiveAiStatus = (result?.ai_status ?? aiJobStatus?.ai_status ?? null) as ScanResult['ai_status'] | null
   const isAiStillPending = effectiveAiStatus === 'pending' || effectiveAiStatus === 'queued' || effectiveAiStatus === 'processing'
+  const completionPresentation = getScanCompletionPresentation(scanState?.status, effectiveAiStatus)
 
   const repoName = result?.repository_name ||
     result?.repository_url?.split('/').slice(-2).join('/') ||
@@ -660,10 +664,13 @@ export function ScanProgressPage() {
                   <CheckCircle2 className="h-6 w-6 text-emerald-400" />
                 </motion.div>
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-lg font-bold text-foreground mb-1">Scan Complete</h2>
+                  <h2 className="text-lg font-bold text-foreground mb-1">
+                    {completionPresentation === 'enriching' ? 'Static Scan Complete — Enriching with AI...' : completionPresentation === 'partial' ? 'Static Scan Complete — AI enrichment unavailable' : 'Scan Complete'}
+                  </h2>
                   <p className="text-sm text-muted-foreground">Repository infrastructure analyzed &mdash; {finalDuration}s duration, {result.files_analyzed} files scanned</p>
                   <div className="flex items-center gap-4 mt-3 flex-wrap">
                     <SecurityScore data={scoreData} size="sm" showGrade showLabel />
+                    {result.security_grade_status === 'provisional' && <StatusBadge status="processing" label="Provisional grade" dot />}
                     {(['critical', 'high', 'medium', 'low', 'info'] as const).map(s =>
                       sevCounts[s] > 0 && (
                         <span key={s} className={cn('text-xs tabular-nums', MONO, SEV[s].c)}>{sevCounts[s]} {s}</span>
@@ -704,6 +711,11 @@ export function ScanProgressPage() {
             onRescan={handleRescan} onDownload={(fmt) => { void handleDownload(fmt as any) }}
             onShare={handleShare} onFindFix={(fid: string) => setExpandedFinding(fid)}
             onGenerateFix={(fid: string) => setExpandedFinding(fid)} onCreatePR={handleCreateGlobalPR}
+            onRegeneratePatch={async (findingId: string) => {
+              if (!findingId) {return}
+              await scansApi.regenerateFindingPatch(findingId)
+              await refetchReport()
+            }}
             hideHeaderActions
           />
         </>

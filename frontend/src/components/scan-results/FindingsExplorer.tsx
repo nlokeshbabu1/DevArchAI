@@ -26,6 +26,10 @@ interface FindingsExplorerProps {
   rawFindingsCount?: number
   sourceFilter?: string
   onSourceFilterChange?: (filter: string) => void
+  technologyFilter?: string
+  onTechnologyFilterChange?: (filter: string) => void
+  filePathFilter?: string | null
+  onFilePathFilterChange?: (filter: string | null) => void
 }
 
 const SOURCE_COLORS: Record<string, string> = {
@@ -84,9 +88,12 @@ export const FindingsExplorer = memo(function FindingsExplorer({
   expandedFinding, onSeverityFilterChange, onSortByChange,
   onSearchQueryChange,   onExpandedFindingChange, onFindingClick,
   rawFindingsCount, sourceFilter = 'all', onSourceFilterChange,
+  technologyFilter: controlledTechnologyFilter, onTechnologyFilterChange,
+  filePathFilter, onFilePathFilterChange,
 }: FindingsExplorerProps) {
   const [page, setPage] = useState(1)
-  const [technologyFilter, setTechnologyFilter] = useState('all')
+  const [localTechnologyFilter, setLocalTechnologyFilter] = useState('all')
+  const technologyFilter = controlledTechnologyFilter ?? localTechnologyFilter
   const perPage = 15
 
   const filtered = useMemo(() => {
@@ -119,6 +126,10 @@ export const FindingsExplorer = memo(function FindingsExplorer({
       result = result.filter(f => (f.technology || 'unknown') === technologyFilter)
     }
 
+    if (filePathFilter) {
+      result = result.filter(f => f.file_path === filePathFilter)
+    }
+
     if (searchQuery) {
       const q = searchQuery.toLowerCase()
       result = result.filter(f =>
@@ -149,7 +160,7 @@ export const FindingsExplorer = memo(function FindingsExplorer({
     }
 
     return result
-  }, [findings, severityFilter, sortBy, searchQuery, sourceFilter, technologyFilter])
+  }, [findings, severityFilter, sortBy, searchQuery, sourceFilter, technologyFilter, filePathFilter])
 
   const totalPages = Math.ceil(filtered.length / perPage)
   const paged = filtered.slice((page - 1) * perPage, page * perPage)
@@ -179,6 +190,20 @@ export const FindingsExplorer = memo(function FindingsExplorer({
             </span>
           </h3>
         </div>
+
+        {filePathFilter && (
+          <div className="mt-3 flex items-center gap-2 text-[10px] text-indigo-200/70">
+            <span>File filter:</span>
+            <button
+              type="button"
+              onClick={() => onFilePathFilterChange?.(null)}
+              className="max-w-full truncate rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2 py-1 text-indigo-200 hover:bg-indigo-500/20"
+              title="Clear file filter"
+            >
+              {filePathFilter} ×
+            </button>
+          </div>
+        )}
 
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="relative flex-1">
@@ -227,7 +252,12 @@ export const FindingsExplorer = memo(function FindingsExplorer({
             {technologyOptions.length > 0 && (
               <select
                 value={technologyFilter}
-                onChange={e => { setTechnologyFilter(e.target.value); setPage(1) }}
+                onChange={e => {
+                  const value = e.target.value
+                  if (onTechnologyFilterChange) { onTechnologyFilterChange(value) }
+                  else { setLocalTechnologyFilter(value) }
+                  setPage(1)
+                }}
                 className="h-9 px-3 rounded-lg bg-white/5 border border-white/10 text-sm text-white/60 outline-none focus:border-indigo-500/40 transition-colors"
                 aria-label="Filter by technology"
               >
@@ -312,6 +342,16 @@ export const FindingsExplorer = memo(function FindingsExplorer({
                         "transition-colors",
                         isExpanded ? "bg-indigo-500/5" : "hover:bg-white/[0.02]"
                       )}
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`Open finding ${finding.rule_id}`}
+                      onClick={() => onFindingClick?.(findingId)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault()
+                          onFindingClick?.(findingId)
+                        }
+                      }}
                     >
                       <td className="px-3 py-3">
                         <span className={cn(
@@ -389,8 +429,12 @@ export const FindingsExplorer = memo(function FindingsExplorer({
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-1">
                           <button
-                            onClick={() => onExpandedFindingChange(isExpanded ? null : findingId)}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              onExpandedFindingChange(isExpanded ? null : findingId)
+                            }}
                             className="text-white/20 hover:text-white/40 transition-colors"
+                            aria-label={isExpanded ? "Collapse finding" : "Expand finding"}
                           >
                             {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                           </button>

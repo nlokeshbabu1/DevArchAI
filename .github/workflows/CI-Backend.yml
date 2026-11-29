@@ -1,72 +1,79 @@
-# name: ci for backend
+name: ci for backend
 
-# on:
-#   push:
-#     branches:
-#       - main
-#       - best-feature
-#   pull_request:
-#     branches:
-#       - main
-#       - best-feature
-#     paths:
-#       - 'backend/**'
-#       - '.github/workflows/CI-Backend.yml'
+on:
+  push:
+    branches:
+      - main
+      - best-feature
+  pull_request:
+    branches:
+      - main
+      - best-feature
+    paths:
+      - 'backend/**'
+      - '.github/workflows/CI-Backend.yml'
 
-# #we are using the default directory for the frontend application, so we don't need to specify a working-directory in the steps.
-# defaults:
-#   run:
-#     working-directory: backend
+#we are using the default directory for the frontend application, so we don't need to specify a working-directory in the steps.
+defaults:
+  run:
+    working-directory: backend
 
-# permissions:
-#   contents: read
+permissions:
+  contents: read
 
-# ###############################################
-# ##  Keeps each PR and branch workflow in a separate concurrency group.
-# # example PR #11 → frontend-CI-11 2. Push to dev → frontend-CI-refs/heads/dev
-# ## Cancels outdated PR workflows but allows branch push workflows to finish.
-# #################################################
+###############################################
+##  Keeps each PR and branch workflow in a separate concurrency group.
+# example PR #11 → frontend-CI-11 2. Push to dev → frontend-CI-refs/heads/dev
+## Cancels outdated PR workflows but allows branch push workflows to finish.
+#################################################
 
-# concurrency:
-#   group: backend-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-#   cancel-in-progress: true
+concurrency:
+  group: backend-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
-# env:
-#   PYTHON_VERSION: '24'
-#   IMAGE_NAME: ${{ vars.DOCKERHUB_USERNAME }}/${{ vars.DOCKERHUB_REPOSITORY }}
+env:
+  PYTHON_VERSION: '3.12'
+  IMAGE_NAME: ${{ vars.DOCKERHUB_USERNAME }}/${{ vars.DOCKERHUB_REPOSITORY_BACKEND }}
 
-# jobs:
+jobs:
 
-#   # ==========================================
-#   # Unit and Integration TEST
-#   # ==========================================
+  # ==========================================
+  # Unit and Integration TEST
+  # ==========================================
   
-#   test:
-#     name: unit and integration Test
-#     runs-on: ubuntu-latest
-#     steps:
-#       - name: Checkout code
-#         uses: actions/checkout@v4
-#         with:
-#             fetch-depth: 1
-#             token: ${{ secrets.GITHUB_TOKEN }}
+  test:
+    name: unit and integration Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+            fetch-depth: 1
+            token: ${{ secrets.GITHUB_TOKEN }}
 
-#       - name: Set up Python
-#         uses: actions/setup-python@v4
-#         with:
-#           python-version: ${{ env.PYTHON_VERSION }}
-#           cache: 'pip'
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
 
-#       - name: Install dependencies
-#         run: pip install -r requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
 
-#       - name: Run unit tests
-#         run: |
-#          python -m pytest tests/unit -v
+      - name: Start integration test database
+        run: docker compose -f ../docker-compose.test.yml up -d --wait
 
-#       - name: Run integration tests
-#         run: |
-#          python -m pytest tests/integration -v
+      - name: Run unit tests
+        run: |
+         python -m pytest tests/unit -v --cov-fail-under=0
+
+      - name: Run integration tests
+        run: |
+         python -m pytest tests/integration -v --cov-fail-under=0
+
+      - name: Stop integration test database
+        if: always()
+        run: docker compose -f ../docker-compose.test.yml down -v
 
 #   ######################################
 #   ## SAST test by sonarqube ############
@@ -89,39 +96,128 @@
 #           SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY }}
 #           SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
 
-      
+   
+  ######################################
+  ### dependabot security check SCA ####
+  ######################################
+  dependabot-security-check:
+    name: Dependabot security check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+            fetch-depth: 1
+            token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
 
 
+      - name: Run Dependabot security check
+        run: |
+          python -m pip_audit -r requirements.txt
 
-  
-          
+    ##############
+  #########################
+  ##docker build and push to dockerhub
+  #########################
+  docker-build-push:
+    name: Docker Build and Push
+    needs: dependabot-security-check
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'pull_request' && contains(github.ref, 'refs/heads/main')
 
+    permissions:
+      contents: read
+      security-events: write # Required for uploading SARIF reports
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+            fetch-depth: 1
+            token: ${{ secrets.GITHUB_TOKEN }}
 
-#   ######################################
-#   ### dependabot security check SCA ####
-#   ######################################
-#   dependabot-security-check:
-#     name: Dependabot security check
-#     runs-on: ubuntu-latest
-#     steps:
-#       - name: Checkout code
-#         uses: actions/checkout@v4
-#         with:
-#             fetch-depth: 1
-#             token: ${{ secrets.GITHUB_TOKEN }}
+      - name: setup docker
+        uses: docker/setup-buildx-action@v3
 
-#       - name: Set up Python
-#         uses: actions/setup-python@v4
-#         with:
-#           python-version: ${{ env.PYTHON_VERSION }}
-#           cache: 'pip'
+      - name: Extract docker image tag
+        id: meta
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const shortSha = context.sha.substring(0, 7);
+            const tag = `${process.env.GITHUB_REF_NAME}-${shortSha}`;
+            core.setOutput('version', tag); #example: main-1a2b3c4 
 
-#       - name: Install dependencies
-#         run: pip install -r requirements.txt
+      - name: Build docker image locally
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend
+          load: true # Loads image into local Docker daemon so Trivy can scan it BEFORE pushing
+          tags: ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
 
+      - name: Trivy scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
+          format: sarif
+          output: trivy-report.sarif
+          exit-code: '1' # Fails the pipeline and blocks Docker push if HIGH/CRITICAL CVEs exist
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
 
-#       - name: Run Dependabot security check
-#         run: |
-#           python -m pip_audit -r requirements.txt
+      - name: Upload Trivy SARIF report
+        if: always() && hashFiles('trivy-report.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3.28.13
+        with:
+          sarif_file: trivy-report.sarif
 
-#     ##############
+      - name: Generate SBOM
+        if: success()
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: image
+          image-ref: ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
+          format: cyclonedx
+          output: frontend-sbom.cdx.json
+          exit-code: '0'
+
+      - name: Upload SBOM
+        if: always() && hashFiles('frontend-sbom.cdx.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-sbom
+          path: frontend-sbom.cdx.json
+          retention-days: 30
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push scanned image
+        run: |
+          docker push "${IMAGE_NAME}:${IMAGE_TAG}"
+        env:
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
+          IMAGE_TAG: ${{ steps.meta.outputs.version }}
+
+      - name: Get published image digest
+        id: digest
+        run: |
+          DIGEST=$(docker image inspect \
+            --format='{{index .RepoDigests 0}}' \
+            "${IMAGE_NAME}:${IMAGE_TAG}")
+          echo "DIGEST=$DIGEST"
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+        env:
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
+          IMAGE_TAG: ${{ steps.meta.outputs.version }}
