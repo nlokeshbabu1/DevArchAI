@@ -16,31 +16,27 @@ from app.scanners.normalizer import detect_category, map_severity
 logger = logging.getLogger(__name__)
 
 
-def _normalize_kube_score_entries(data: Any) -> tuple[list[dict[str, Any]], list[str]]:
-    """
-    Filter invalid kube-score JSON entries (null, non-objects) with diagnostics.
-
-    Returns (valid_entries, diagnostic_messages).
-    """
+def _parse_kube_score_entries(data: Any, scanner_id: str) -> list[dict[str, Any]]:
+    """Parse kube-score JSON root into a list of resource objects (strict)."""
     if data is None:
-        return [], ["kube-score JSON root was null"]
+        raise ScannerOutputError(scanner_id, "kube-score JSON root was null")
+    if isinstance(data, (str, int, float, bool)):
+        raise ScannerOutputError(
+            scanner_id,
+            f"kube-score JSON root must be an object or array, got {type(data).__name__}",
+            output_type=type(data).__name__,
+        )
     raw_list = data if isinstance(data, list) else [data]
-    valid: list[dict[str, Any]] = []
-    diagnostics: list[str] = []
+    entries: list[dict[str, Any]] = []
     for entry_index, entry in enumerate(raw_list):
-        if entry is None:
-            diagnostics.append(f"Discarded null kube-score resource at index {entry_index}")
-            continue
         if not isinstance(entry, dict):
-            diagnostics.append(
-                f"Discarded kube-score resource at index {entry_index}: "
-                f"expected object, got {type(entry).__name__}"
+            raise ScannerOutputError(
+                scanner_id,
+                f"kube-score resource at index {entry_index} must be an object, got {type(entry).__name__}",
+                output_type=type(entry).__name__ if entry is not None else "null",
             )
-            continue
-        valid.append(entry)
-    if not valid and not diagnostics:
-        diagnostics.append("kube-score returned no resource objects")
-    return valid, diagnostics
+        entries.append(entry)
+    return entries
 
 
 class KubeScoreAdapter(BaseScannerAdapter):
@@ -86,18 +82,7 @@ class KubeScoreAdapter(BaseScannerAdapter):
                     data = json.loads(output)
                 except json.JSONDecodeError as exc:
                     raise ScannerOutputError(self.scanner_id, f"kube-score returned malformed JSON: {exc}") from exc
-                entries, diagnostics = _normalize_kube_score_entries(data)
-                for note in diagnostics:
-                    logger.info("kube-score parse note: %s (file=%s)", note, kf_rel)
-
-                if not entries:
-                    if diagnostics:
-                        logger.warning(
-                            "kube-score produced no valid resource objects for %s: %s",
-                            kf_rel,
-                            "; ".join(diagnostics),
-                        )
-                    continue
+                entries = _parse_kube_score_entries(data, self.scanner_id)
 
                 for entry_index, entry in enumerate(entries):
                     checks = entry.get("checks", entry.get("results", []))

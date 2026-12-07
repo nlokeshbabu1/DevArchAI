@@ -58,8 +58,21 @@ class TestRateLimitMiddleware:
 
     def test_under_limit_returns_200(self, _app):
         """Requests under the rate limit pass through."""
-        client = TestClient(_app, raise_server_exceptions=False)
-        resp = client.get("/api/v1/repos")
+        mock_pipe = MagicMock()
+        mock_pipe.execute = AsyncMock(return_value=[0, 5, True, True])
+        mock_redis = MagicMock()
+        mock_redis.pipeline = MagicMock(return_value=mock_pipe)
+        mock_cache = MagicMock()
+        mock_cache.is_connected = True
+        mock_cache._redis = mock_redis
+
+        with patch(
+            "app.cache.redis_cache.get_cache",
+            new_callable=AsyncMock,
+            return_value=mock_cache,
+        ):
+            client = TestClient(_app, raise_server_exceptions=False)
+            resp = client.get("/api/v1/repos")
         assert resp.status_code == 200
 
     def test_middleware_class_exists(self):

@@ -21,8 +21,12 @@ def _isolate_test_database_url():
 
     apply_test_database_env()
     get_settings.cache_clear()
+    import app.config as config_module
+
+    config_module.settings = get_settings()
     yield
     get_settings.cache_clear()
+    config_module.settings = get_settings()
 
 
 @pytest.fixture
@@ -256,9 +260,9 @@ async def db_session():
     ``devarchai_test``).  The session is rolled back after each test so
     fixtures never leak between tests.
     """
-    from app.config import settings
+    from app.config import get_settings
 
-    engine = create_async_engine(settings.DATABASE_URL, pool_pre_ping=True)
+    engine = create_async_engine(get_settings().DATABASE_URL, pool_pre_ping=True)
     session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     async with session_factory() as session:
         yield session
