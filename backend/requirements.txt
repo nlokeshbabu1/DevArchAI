@@ -51,10 +51,7 @@ mistralai==3.7.0
 # Security & Authentication
 # ===========================================
 # Security fix: 3.3.0 has vulnerabilities PYSEC-2024-232, PYSEC-2024-233
-python-jose[cryptography]==3.5.0
-# ecdsa will be upgraded automatically as dependency of python-jose
-# Security fix: ecdsa 0.19.1 has CVE-2026-33936 (DoS via malformed DER)
-ecdsa==0.19.2
+# JWT: PyJWT only (python-jose removed — no fix for PYSEC-2026-4298 / transitive ecdsa)
 # JWT library for GitHub App authentication
 # Security fix: PyJWT 2.9.0 has PYSEC-2026-120/-176..-179 (algorithm confusion / partial verification bypasses)
 PyJWT[crypto]==2.15.0
@@ -101,7 +98,7 @@ python-multipart==0.0.32
 httpx==0.28.1
 aiofiles==24.1.0
 # Transitive (torch/huggingface-hub): pip-audit CVE-2026-1129xx fixed in 4.2.1
-filelock==4.2.1
+filelock==4.3.3
 
 # ===========================================
 # Payment Providers

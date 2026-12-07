@@ -28,7 +28,7 @@ export const SecurityOverview = memo(function SecurityOverview({
       title: 'Security Score',
       value: hasSecurityScore ? securityScore.toFixed(1) : '—',
       subtitle: hasSecurityScore
-        ? (usingFallbackScore ? 'Estimated from recent scans' : 'From dashboard summary API')
+        ? (usingFallbackScore ? 'Estimated from recent scans' : 'Organization security posture')
         : 'Run a scan to establish posture',
       icon: ShieldCheck,
       trend: scoreDelta !== null && scoreDelta > 0 ? 'up' : scoreDelta !== null && scoreDelta < 0 ? 'down' : undefined,
@@ -62,9 +62,15 @@ export const SecurityOverview = memo(function SecurityOverview({
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, delay: i * 0.06 }}
-              className="relative overflow-hidden rounded-2xl bg-card/60 backdrop-blur-xl border border-white/10 shadow-2xl shadow-black/30 hover:border-white/20 transition-all duration-300 group"
+              className="relative overflow-hidden rounded-2xl border border-white/15 bg-slate-900/55 backdrop-blur-xl saturate-150 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)] shadow-2xl shadow-black/30 hover:border-white/20 transition-all duration-300 group"
             >
-              <div className="p-4">
+              {i === 0 && (
+                <>
+                  <div className="pointer-events-none absolute -right-16 -top-20 h-40 w-40 rounded-full bg-violet-500/15 blur-3xl" />
+                  <div className="pointer-events-none absolute -left-10 bottom-0 h-32 w-32 rounded-full bg-cyan-500/10 blur-3xl" />
+                </>
+              )}
+              <div className="relative p-4">
                 <div className="flex items-start justify-between mb-2">
                   <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
                     {item.title}

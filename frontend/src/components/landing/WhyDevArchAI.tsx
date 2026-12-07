@@ -1,80 +1,78 @@
 import { motion } from 'framer-motion'
-import {
-  Shield, Zap, GitBranch, Brain, FileText,
-  BarChart3
-} from 'lucide-react'
+import { Brain, GitBranch, LayoutDashboard, Radar, Sparkles, Workflow } from 'lucide-react'
 
 const benefits = [
   {
-    icon: Zap,
-    title: 'Scan in 30 seconds',
-    description: 'Full infrastructure analysis completes before your coffee is ready.',
-  },
-  {
-    icon: Brain,
-    title: 'AI-powered fixes',
-    description: 'Not just alerts. Copy-paste ready code to resolve every finding.',
-  },
-  {
-    icon: Shield,
-    title: '500+ security rules',
-    description: 'CIS benchmarks, OWASP guidelines, and cloud best practices built in.',
+    icon: Radar,
+    title: 'Registered scanners',
+    description: 'Checkov, Trivy, and Gitleaks run through the same scan pipeline you use in the dashboard.',
   },
   {
     icon: GitBranch,
-    title: 'CI/CD integration',
-    description: 'GitHub Actions, GitLab CI, Jenkins — scan on every push automatically.',
+    title: 'Repository context',
+    description: 'GitHub and GitLab integrations connect source control so scans run on real project layouts.',
   },
   {
-    icon: FileText,
-    title: 'Compliance reports',
-    description: 'SOC 2, HIPAA, PCI-DSS reports generated on demand.',
+    icon: Workflow,
+    title: 'Live scan progress',
+    description: 'WebSocket-backed progress reflects backend pipeline states — not simulated percentages.',
   },
   {
-    icon: BarChart3,
-    title: 'Posture tracking',
-    description: 'See your security trend over time across all repositories.',
+    icon: Brain,
+    title: 'AI when eligible',
+    description: 'RAG-backed remediation for qualifying findings; scanner output remains visible for everything else.',
+  },
+  {
+    icon: LayoutDashboard,
+    title: 'Unified results',
+    description: 'Severity breakdown, rule IDs, and remediation actions in one results experience.',
+  },
+  {
+    icon: Sparkles,
+    title: 'Exports & reports',
+    description: 'Generate documentation and exports within your plan limits after scans complete.',
   },
 ]
 
 export function WhyDevArchAI() {
   return (
-    <section className="py-16 lg:py-24">
+    <section id="platform" className="relative py-16 lg:py-24 scroll-mt-20">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-12">
+        <div className="mb-12 text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           >
-            <p className="text-sm font-medium text-primary mb-3">Why DevArchAI</p>
-            <h2 className="display-lg text-white mb-4">
-              Built for engineers who ship fast
+            <p className="mb-3 text-sm font-medium text-cyan-300/80">Why DevArchAI</p>
+            <h2 className="display-lg mb-4 text-white">
+              Security that matches how you ship
             </h2>
-            <p className="text-base text-slate-400 max-w-2xl mx-auto">
-              Security scanning that keeps pace with your deployment velocity.
+            <p className="mx-auto max-w-2xl text-base text-slate-400">
+              Built for teams who need scanner truth, repository awareness, and actionable follow-up — without marketing fluff.
             </p>
           </motion.div>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-5xl mx-auto">
+        <div className="mx-auto grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {benefits.map((benefit, index) => {
             const Icon = benefit.icon
             return (
               <motion.div
                 key={benefit.title}
-                className="p-5 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:border-white/[0.1] transition-all duration-300"
+                className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-5 backdrop-blur-sm transition-colors duration-300 hover:border-cyan-500/20 hover:bg-white/[0.035]"
                 initial={{ opacity: 0, y: 12 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-40px' }}
                 transition={{ delay: index * 0.06, duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                whileHover={{ y: -2 }}
               >
-                <div className="p-2 rounded-lg w-fit bg-white/[0.04] border border-white/[0.06] mb-3">
-                  <Icon className="h-4 w-4 text-primary" />
+                <div className="mb-3 w-fit rounded-lg border border-white/[0.08] bg-cyan-500/[0.06] p-2">
+                  <Icon className="h-4 w-4 text-cyan-200" aria-hidden />
                 </div>
-                <h3 className="text-sm font-semibold text-white mb-1">{benefit.title}</h3>
-                <p className="text-sm text-slate-400 leading-relaxed">{benefit.description}</p>
+                <h3 className="mb-1 text-sm font-semibold text-white">{benefit.title}</h3>
+                <p className="text-sm leading-relaxed text-slate-400">{benefit.description}</p>
               </motion.div>
             )
           })}

@@ -18,7 +18,9 @@ from app.ai.context_engine import (
 )
 from app.config import settings
 from app.kubernetes.cache import get_cluster_cache
-from app.kubernetes.cluster_context_builder import build_cluster_ai_context, build_incident_context
+from app.kubernetes.cluster_context_builder import build_cluster_ai_context
+from app.kubernetes.finding_utils import deduplicate_security_findings
+from app.kubernetes.troubleshoot_agent import run_troubleshoot_investigation
 
 logger = structlog.get_logger(__name__)
 
@@ -105,7 +107,8 @@ class ClusterAIEngine:
         max_findings: int = 10,
         max_llm_calls: int | None = None,
     ) -> ClusterAIResult:
-        normalized = self._normalize_findings(findings, snapshot)
+        deduped_security = deduplicate_security_findings(findings)
+        normalized = self._normalize_findings(deduped_security, snapshot)
         normalized.sort(key=lambda f: _SEVERITY_ORDER.get(f.severity.lower(), 99))
         recommendations: list[dict[str, Any]] = []
         sources: set[str] = set()
@@ -296,11 +299,12 @@ class ClusterAIEngine:
     ) -> dict[str, Any]:
         """Evidence-based Kubernetes AI Copilot analysis."""
         context = build_cluster_ai_context(snapshot)
-        findings = self._normalize_findings(snapshot.get("security_findings", []), snapshot)
+        raw_findings = deduplicate_security_findings(snapshot.get("security_findings", []))
+        findings = self._normalize_findings(raw_findings, snapshot)
         scores = self._compute_dimension_scores(snapshot)
 
         ai_result = await self.analyze_findings(
-            snapshot.get("security_findings", []),
+            raw_findings,
             snapshot,
             max_findings=max_findings,
             max_llm_calls=settings.K8S_AI_MAX_LLM_CALLS,
@@ -346,119 +350,8 @@ class ClusterAIEngine:
         snapshot: dict[str, Any],
         question: str,
     ) -> dict[str, Any]:
-        """Investigate a cluster problem using deterministic evidence + AI."""
-        q = question.lower()
-        pods = snapshot.get("pods", [])
-        deployments = snapshot.get("deployments", [])
-        events = snapshot.get("events", [])
-        services = snapshot.get("services", [])
-
-        matched_pods = [
-            p for p in pods
-            if q in str(p.get("name", "")).lower()
-            or q in str(p.get("namespace", "")).lower()
-        ]
-        matched_deployments = [
-            d for d in deployments
-            if q in str(d.get("name", "")).lower()
-        ]
-
-        target_pod = None
-        if matched_pods:
-            target_pod = matched_pods[0]
-        elif matched_deployments:
-            dep_name = matched_deployments[0].get("name")
-            target_pod = next(
-                (p for p in pods if p.get("name", "").startswith(str(dep_name))),
-                None,
-            )
-
-        related_events = [
-            e for e in events
-            if target_pod and (
-                str(target_pod.get("name", "")) in str(e.get("resource", ""))
-                or str(target_pod.get("namespace", "")) == str(e.get("namespace", ""))
-            )
-        ][:20]
-
-        incident = build_incident_context(
-            pod=target_pod,
-            related_events=related_events,
-            snapshot=snapshot,
-        )
-
-        findings: list[ClusterFinding] = []
-        if target_pod:
-            reason = target_pod.get("status_reason") or target_pod.get("status")
-            findings.append(
-                ClusterFinding(
-                    rule_id="K8S-TROUBLESHOOT",
-                    title=f"Troubleshooting: {target_pod.get('name')} ({reason})",
-                    severity="high",
-                    namespace=str(target_pod.get("namespace", "")),
-                    resource=f"Pod/{target_pod.get('name')}",
-                    description=question,
-                    evidence={
-                        "status": reason,
-                        "restart_count": target_pod.get("restart_count"),
-                        "node": target_pod.get("node"),
-                        "events": [e.get("message") for e in related_events[:5]],
-                    },
-                )
-            )
-        else:
-            problem_pods = [
-                p for p in pods
-                if p.get("status_reason") in (
-                    "CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "Pending",
-                )
-            ][:5]
-            for p in problem_pods:
-                findings.append(
-                    ClusterFinding(
-                        rule_id="K8S-TROUBLESHOOT",
-                        title=f"Pod issue: {p.get('status_reason')}",
-                        severity="medium",
-                        namespace=str(p.get("namespace", "")),
-                        resource=f"Pod/{p.get('name')}",
-                        description=question,
-                        evidence={"status": p.get("status_reason")},
-                    )
-                )
-
-        recommendations = []
-        for idx, finding in enumerate(findings[:3]):
-            # Troubleshoot: only the primary finding uses LLM (1 call max).
-            rec, _ = await self._analyze_single(finding, snapshot, use_llm=(idx == 0))
-            recommendations.append({
-                **rec,
-                "root_cause": rec.get("likely_cause"),
-                "confidence": rec.get("confidence", "medium"),
-                "evidence": list(finding.evidence.values()) + related_events[:3],
-                "recommended_fix": rec.get("recommendation"),
-            })
-
-        root_cause = recommendations[0].get("root_cause") if recommendations else (
-            "No matching workload found — review cluster events and pod status"
-        )
-
-        return {
-            "question": question,
-            "root_cause": root_cause,
-            "confidence": recommendations[0].get("confidence", "low") if recommendations else "low",
-            "evidence": incident,
-            "matched_resources": {
-                "pods": matched_pods[:5],
-                "deployments": matched_deployments[:5],
-                "services": [
-                    s for s in services
-                    if q in str(s.get("name", "")).lower()
-                ][:5],
-            },
-            "recommendations": recommendations,
-            "recommended_fix": recommendations[0].get("recommended_fix") if recommendations else None,
-            "generated_at": datetime.now(UTC).isoformat(),
-        }
+        """Answer troubleshooting questions from live snapshot data (not security AI cache)."""
+        return run_troubleshoot_investigation(snapshot, question)
 
 
 _cluster_ai_engine: ClusterAIEngine | None = None

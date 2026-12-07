@@ -76,10 +76,9 @@ const columns = [
   { key: "scanner", label: "Source", width: "w-[100px]" },
   { key: "technology", label: "Technology", width: "w-[90px]" },
   { key: "issue", label: "Issue", width: "flex-1 min-w-[160px]" },
-  { key: "file", label: "File", width: "w-[120px]" },
+  { key: "file", label: "File", width: "w-[min(280px,32vw)] min-w-[140px]" },
   { key: "line", label: "Line", width: "w-[50px]" },
   { key: "confidence", label: "Conf.", width: "w-[50px]" },
-  { key: "status", label: "DevArchAI analysis", width: "w-[120px]" },
   { key: "actions", label: "", width: "w-[50px]" },
 ]
 
@@ -401,8 +400,8 @@ export const FindingsExplorer = memo(function FindingsExplorer({
                           {finding.summary || finding.message || finding.rule_name || finding.rule_id}
                         </button>
                       </td>
-                      <td className="px-3 py-3 text-xs text-white/40 font-mono truncate max-w-[120px]" title={sanitizePath(finding.file_path) || ''}>
-                        {getFileName(finding.file_path)}
+                      <td className="px-3 py-3 text-xs text-white/50 font-mono truncate max-w-[min(280px,32vw)]" title={sanitizePath(finding.file_path) || ''}>
+                        {sanitizePath(finding.file_path) || getFileName(finding.file_path)}
                       </td>
                       <td className="px-3 py-3">
                         <span className="text-[10px] text-white/30 font-mono">{finding.line_number ?? "—"}</span>
@@ -420,11 +419,6 @@ export const FindingsExplorer = memo(function FindingsExplorer({
                         ) : (
                           <span className="text-[10px] text-white/20">—</span>
                         )}
-                      </td>
-                      <td className="px-3 py-3">
-                        <span className={cn('text-[9px] font-medium', analysisClass(finding))}>
-                          {analysisLabel(finding)}
-                        </span>
                       </td>
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-1">

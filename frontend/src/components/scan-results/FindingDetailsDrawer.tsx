@@ -9,6 +9,7 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 
+import { formatRuleIdentifier, resolveRuleDocumentationUrl } from "../../lib/rule-documentation"
 import { cn, getSeverityColor, sanitizePath, copyToClipboard, parseScannerSources } from "../../lib/utils"
 import { Finding } from "../../types"
 import { DiffViewer } from "../DiffViewer"
@@ -70,6 +71,8 @@ export function FindingDetailsDrawer({
   const hasSecurityProjection = finding.predicted_score_after_fix != null
   const repoPath = sanitizePath(finding.file_path)
   const severityBorder = severityBorderColors[finding.severity] || "border-l-gray-500"
+  const formattedRuleId = formatRuleIdentifier(finding.rule_id)
+  const documentationUrl = resolveRuleDocumentationUrl(finding)
 
   const handleCopy = async () => {
     if (!finding.fix_code) {return}
@@ -111,7 +114,7 @@ export function FindingDetailsDrawer({
                 animate={{ x: 0 }}
                 exit={{ x: "100%" }}
                 transition={{ type: "spring", damping: 30, stiffness: 300 }}
-                className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-2xl bg-[#0a0a10] border-l border-white/10 overflow-hidden flex flex-col"
+                className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-2xl border-l border-white/15 bg-slate-900/55 backdrop-blur-xl saturate-150 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)] overflow-hidden flex flex-col"
                 aria-label="Finding details"
               >
               {/* Header */}
@@ -123,7 +126,7 @@ export function FindingDetailsDrawer({
                   )}>
                     {finding.severity}
                   </span>
-                  <span className="text-xs text-white/40 font-mono truncate">{finding.rule_id}</span>
+                  <span className="text-xs text-white/40 font-mono truncate" title={finding.rule_id}>{formattedRuleId}</span>
                   {finding.confidence != null && (
                     <span className={cn(
                       "text-[10px] font-medium px-1.5 py-0.5 rounded",
@@ -421,16 +424,16 @@ export function FindingDetailsDrawer({
                   )}
 
                   {/* 9. References */}
-                  {(finding.documentation_url || (finding.references && finding.references.length > 0)) && (
+                  {(documentationUrl || (finding.references && finding.references.length > 0)) && (
                     <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
                       <div className="flex items-center gap-2 mb-3">
                         <BookOpen className="w-4 h-4 text-white/30" />
                         <h4 className="text-xs font-semibold text-white/50 uppercase tracking-wider">References</h4>
                       </div>
                       <div className="space-y-2">
-                        {finding.documentation_url && (
+                        {documentationUrl && (
                           <a
-                            href={finding.documentation_url}
+                            href={documentationUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center gap-2 text-xs text-indigo-400 hover:text-indigo-300 transition-colors"
@@ -574,8 +577,8 @@ export function FindingDetailsDrawer({
                     <GitPullRequest className="w-4 h-4 mr-1.5" />
                     PR
                   </Button>
-                  {finding.documentation_url && (
-                    <Button variant="ghost" size="sm" onClick={() => window.open(finding.documentation_url, '_blank')}>
+                  {documentationUrl && (
+                    <Button variant="ghost" size="sm" onClick={() => window.open(documentationUrl, '_blank')}>
                       <ExternalLink className="w-4 h-4 mr-1.5" />
                       Docs
                     </Button>

@@ -32,8 +32,10 @@ export function SecurityHero({
     <motion.div
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="relative overflow-hidden rounded-2xl border border-white/10 bg-slate-950/80 backdrop-blur-xl"
+      className="relative overflow-hidden rounded-2xl border border-white/15 bg-slate-900/55 backdrop-blur-xl saturate-150 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]"
     >
+      <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-violet-500/15 blur-3xl" />
+      <div className="pointer-events-none absolute -left-16 bottom-0 h-48 w-48 rounded-full bg-cyan-500/10 blur-3xl" />
       <div className="relative z-10 p-4 lg:p-5">
         {/* Top row: repo identity + score */}
         <div className="flex items-center justify-between gap-4 mb-3">

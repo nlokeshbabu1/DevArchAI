@@ -493,7 +493,7 @@ export function Findings() {
                         </div>
                       </div>
                     </div>
-                    <div className="flex flex-col gap-2 sm:flex-row lg:flex-col">
+                    <div className="flex flex-col gap-2 sm:flex-row lg:flex-col shrink-0 min-w-[9.5rem]">
                       {finding.scan_id && (
                         <Button
                           variant="ghost"
@@ -520,6 +520,7 @@ export function Findings() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          className="whitespace-nowrap shrink-0"
                           onClick={() => setExpandedFinding(isExpanded ? null : finding.id)}
                         >
                           {isExpanded ? <ChevronUp className="h-4 w-4 mr-2" /> : <ChevronDown className="h-4 w-4 mr-2" />}

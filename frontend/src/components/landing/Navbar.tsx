@@ -8,8 +8,8 @@ import { Button } from '../ui-animated'
 
 
 const navLinksBase = [
-  { label: 'Features', href: '#features' },
-  { label: 'Supported Technologies', href: '#technologies' },
+  { label: 'Capabilities', href: '#features' },
+  { label: 'Technologies', href: '#technologies' },
   { label: 'How It Works', href: '#how-it-works' },
   { label: 'Pricing', href: '#pricing', labelBeta: 'Beta Access' },
 ] as const
@@ -112,7 +112,9 @@ export function Navbar() {
   return (
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled ? 'glass-nav-solid border-b border-white/[0.06]' : 'glass-nav'
+        scrolled
+          ? 'glass-nav-solid border-b border-cyan-500/10 shadow-[0_8px_32px_rgba(0,0,0,0.45)]'
+          : 'glass-nav border-b border-transparent'
       }`}
     >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -124,8 +126,8 @@ export function Navbar() {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.4 }}
           >
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 border border-primary/20">
-              <Shield className="h-4 w-4 text-primary" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-cyan-500/25 bg-gradient-to-br from-cyan-500/15 to-indigo-600/15 shadow-[0_0_20px_-4px_rgba(56,189,248,0.35)]">
+              <Shield className="h-4 w-4 text-cyan-200" aria-hidden />
             </div>
             <span className="text-base font-semibold text-white tracking-tight">DevArchAI</span>
           </motion.div>

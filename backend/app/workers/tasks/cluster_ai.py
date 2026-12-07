@@ -189,22 +189,39 @@ async def _process_job(session: Any, job_id: str) -> dict[str, Any]:
         await session.commit()
         return {"status": "completed", "job_id": job_id}
 
-    snapshot = await get_or_collect_snapshot(connection, session, force_refresh=False)
+    force_refresh = analysis_type == "troubleshoot"
+    snapshot_dict = await get_or_collect_snapshot(connection, session, force_refresh=force_refresh)
 
     if analysis_type == "troubleshoot":
         job.status = ClusterAIJobStatus.COLLECTING.value
         await session.commit()
         question = request_meta.get("question") or "What issues exist in this cluster?"
 
-        job.status = ClusterAIJobStatus.RAG_RETRIEVING.value
+        job.status = ClusterAIJobStatus.GENERATING.value
         await session.commit()
 
-        result_dict = await engine.run_troubleshoot(snapshot, question)
+        result_dict = await engine.run_troubleshoot(snapshot_dict, question)
+        if result_dict.get("intent") == "pod_diagnosis" and result_dict.get("namespace") and result_dict.get("pod_name"):
+            try:
+                from app.kubernetes.troubleshoot_live import enrich_pod_diagnosis_live
+
+                connector = await build_connector(connection, session)
+                result_dict = await enrich_pod_diagnosis_live(
+                    connector,
+                    str(result_dict["namespace"]),
+                    str(result_dict["pod_name"]),
+                    result_dict,
+                )
+            except Exception as exc:
+                logger.warning("troubleshoot_live_enrich_failed", error=str(exc)[:300])
+                errs = list(result_dict.get("tool_errors") or [])
+                errs.append(f"Live log/event enrichment failed: {exc}")
+                result_dict["tool_errors"] = errs
     else:
         job.status = ClusterAIJobStatus.RAG_RETRIEVING.value
         await session.commit()
 
-        result_dict = await engine.run_copilot_analysis(snapshot)
+        result_dict = await engine.run_copilot_analysis(snapshot_dict)
 
     job.status = ClusterAIJobStatus.COMPLETED.value
     job.result = result_dict

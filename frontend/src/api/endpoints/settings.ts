@@ -20,6 +20,14 @@ export interface ProfileData {
   has_password?: boolean
   has_github_oauth?: boolean
   has_gitlab_oauth?: boolean
+  entitlements?: {
+    billing_plan: string
+    beta_access_mode: boolean
+    beta_entitlements_active: boolean
+    beta_label?: string | null
+    limits?: Record<string, number | null | undefined>
+    checkout_enabled: boolean
+  }
 }
 
 export interface NotificationPrefs {

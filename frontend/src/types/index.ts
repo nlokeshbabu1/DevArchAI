@@ -361,6 +361,9 @@ export interface ScanProgressSnapshot {
   startedAt?: string
   completedAt?: string
   scanners: Record<string, ScannerStatus>
+  scannersTotal?: number
+  scanOutcome?: string | null
+  scanOutcomeMessage?: string | null
   liveFindings: LiveFinding[]
   aiProgress: AIGenerationProgress | null
   stageTransitions: StageTransition[]

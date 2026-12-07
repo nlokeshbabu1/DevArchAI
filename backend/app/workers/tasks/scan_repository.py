@@ -649,6 +649,16 @@ class SyncScanService:
             parsed_files = self._load_and_parse_files(Path(repo_path))
 
             if not parsed_files:
+                from app.scanners.technology_detector import has_supported_infrastructure_files
+
+                if not has_supported_infrastructure_files(Path(repo_path)):
+                    return self._complete_scan_no_supported_infrastructure(
+                        scan=scan,
+                        repo_path=Path(repo_path),
+                        start_time=start_time,
+                        progress_callback=progress_callback,
+                        repository_file_count=len(all_files),
+                    )
                 raise ValueError("No analyzable files found in repository")
 
             logger.info(f"✅ File parsing completed: {len(parsed_files)} files parsed")
@@ -689,7 +699,7 @@ class SyncScanService:
 
             from app.scanners.registry import ScannerRegistry as _ScannerRegistry
             scanner_registry_preview = _ScannerRegistry()
-            scanners_total = len(scanner_registry_preview.get_available_ids())
+            scanners_total = len(scanner_registry_preview.get_all_adapter_ids())
 
             # Stage: SCANNING
             self._transition_stage(
@@ -714,13 +724,13 @@ class SyncScanService:
                 if self.progress_store and self.scan_id:
                     try:
                         from app.websockets.scan_progress import scan_progress_manager
-                        available = scanner_registry.get_available_ids()
+                        configured_ids = scanner_registry.get_all_adapter_ids()
                         self._exec_async(scan_progress_manager.broadcast_log(
                             self.scan_id,
-                            f"Running {len(available)} scanners: {', '.join(available)}"
+                            f"Configured scanners ({len(configured_ids)}): {', '.join(configured_ids)}"
                         ))
-                        # Broadcast scanner_start for each available scanner
-                        for scanner_id in available:
+                        # Broadcast scanner_start for each configured scanner (UI totals)
+                        for scanner_id in configured_ids:
                             self._exec_async(scan_progress_manager.broadcast_scanner_start(
                                 scan_id=self.scan_id,
                                 scanner_id=scanner_id,
@@ -1081,6 +1091,79 @@ class SyncScanService:
             # Cleanup
             if repo_path:
                 self.repo_scanner.cleanup(repo_path)
+
+        return scan
+
+    def _complete_scan_no_supported_infrastructure(
+        self,
+        *,
+        scan: Scan,
+        repo_path: Path,
+        start_time: float,
+        progress_callback: Callable | None,
+        repository_file_count: int,
+    ) -> Scan:
+        """Finish successfully when the repository has no supported infrastructure inputs."""
+        completion_message = (
+            "Completed — No supported infrastructure files detected. "
+            "Application source was not scanned by infrastructure security scanners."
+        )
+        logger.info(
+            "Scan completed without supported infrastructure files",
+            scan_id=str(scan.id),
+            repository_files=repository_file_count,
+        )
+
+        self._transition_stage(scan, ScanStage.SCANNER_SELECTION, "No supported infrastructure files detected")
+        self._update_progress(progress_callback, 70, completion_message)
+
+        stack_payload = dict(scan.detected_stack or {})
+        if self.detected_stack:
+            stack_payload.update(self.detected_stack.to_dict())
+        stack_payload["scan_outcome"] = "no_supported_infrastructure"
+        stack_payload["scan_outcome_message"] = completion_message
+        scan.detected_stack = stack_payload
+
+        rule_findings: list[RuleFinding] = []
+        scores = self.scoring_engine.calculate_scores(rule_findings)
+        analysis_duration = time.time() - start_time
+
+        self._transition_stage(scan, ScanStage.REPORT_GENERATION, "Finalizing scan results...")
+        self._save_findings(scan.id, rule_findings)
+        self._create_report(scan=scan, rule_findings=rule_findings, scores=scores, files_analyzed=[])
+
+        scan.status = ScanStatus.COMPLETED
+        scan.completed_at = datetime.utcnow()
+        scan.analysis_duration_seconds = analysis_duration
+        scan.current_stage = None
+        scan.progress = 100
+        scan.error_message = None
+        scan.overall_score = scores.score
+        scan.security_score = next(
+            (cs.score for cs in scores.category_scores if cs.category == Category.SECURITY),
+            None,
+        )
+        scan.ai_status = "completed"
+        scan.ai_completed_at = datetime.utcnow()
+        self.db.commit()
+
+        if self.progress_store and self.scan_id:
+            self._exec_async(self.progress_store.complete_scan(self.scan_id))
+            self._exec_async(self.progress_store.add_log(self.scan_id, completion_message))
+            try:
+                from app.websockets.scan_progress import scan_progress_manager
+
+                self._exec_async(
+                    scan_progress_manager.broadcast_scan_progress(
+                        scan_id=self.scan_id,
+                        stage="scan_completed",
+                        message=completion_message,
+                        status="completed",
+                        progress=100,
+                    )
+                )
+            except Exception:
+                pass
 
         return scan
 

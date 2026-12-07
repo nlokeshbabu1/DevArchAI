@@ -335,7 +335,7 @@ export function Layout({ children }: LayoutProps) {
               variant="primary"
               size="sm"
               className="hidden sm:inline-flex"
-              onClick={() => navigate('/scan')}
+              onClick={() => navigate('/dashboard?newScan=1')}
             >
               <Zap className="h-3.5 w-3.5 mr-1.5" aria-hidden />
               New Scan
@@ -369,7 +369,7 @@ export function Layout({ children }: LayoutProps) {
               <AnimatePresence>
                 {headerMenuOpen && (
                   <motion.div
-                    className="absolute right-0 top-full mt-2 w-72 bg-card border border-white/10 rounded-lg shadow-xl overflow-hidden z-40"
+                    className="absolute right-0 top-full mt-2 w-72 rounded-xl border border-white/15 bg-slate-900/55 backdrop-blur-xl saturate-150 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)] shadow-2xl overflow-hidden z-40"
                     initial={{ opacity: 0, y: -8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}

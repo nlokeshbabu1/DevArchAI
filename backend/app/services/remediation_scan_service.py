@@ -189,8 +189,14 @@ async def generate_scan_time_patch_for_finding(
             patch_status = PatchGenerationStatus.MANUAL_REQUIRED.value
             if status == "rejected":
                 patch_status = PatchGenerationStatus.PATCH_REJECTED.value
-            if "rate limit" in reason.lower() or "unavailable" in reason.lower():
+                if attempt < MAX_PATCH_RETRIES and "context mismatch" in reason.lower():
+                    await asyncio.sleep(RETRY_BACKOFF_SECONDS * (attempt + 1))
+                    continue
+            if status == "provider_unavailable" or result.get("retryable"):
                 patch_status = PatchGenerationStatus.PROVIDER_UNAVAILABLE.value
+                if attempt < MAX_PATCH_RETRIES:
+                    await asyncio.sleep(RETRY_BACKOFF_SECONDS * (2 ** attempt) + 0.5)
+                    continue
 
             return {
                 **base_block,

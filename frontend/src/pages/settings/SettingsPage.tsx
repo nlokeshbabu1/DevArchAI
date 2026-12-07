@@ -10,6 +10,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { authApi, type SessionInfo } from '../../api/endpoints/auth'
+import apiClient from '../../api/endpoints/client'
 import { settingsApi, type ProfileData, type NotificationPrefs, type SessionData, type ApiKeyData, type CreateApiKeyResponse } from '../../api/endpoints/settings'
 import { Button, Card, Input } from '../../components/ui'
 import { NativeSelect } from '../../components/ui/native-select'
@@ -311,12 +312,22 @@ function SecurityTab({ profile, currentPassword, newPassword, confirmPassword, s
   const passwordsMatch = !confirmPassword || newPassword === confirmPassword
   const passwordStrength = getPasswordStrength(newPassword)
 
-  const canChangePassword = profile?.has_password !== false
+  const oauthOnly = profile?.has_password === false && (profile?.has_github_oauth || profile?.has_gitlab_oauth)
+  const canChangePassword = !oauthOnly
 
   return (
     <div className="space-y-6">
       {/* ───────── Password Change ───────── */}
       <Card className="p-6" hover={false}>
+        {oauthOnly ? (
+          <>
+            <SectionHeader icon={Key} title="Password" description="Sign-in is managed by your connected provider" />
+            <p className="text-sm text-muted-foreground">
+              This account uses {profile?.has_github_oauth ? 'GitHub' : 'GitLab'} OAuth. Password changes are handled by your identity provider.
+            </p>
+          </>
+        ) : (
+          <>
         <SectionHeader icon={Key} title="Password" description={canChangePassword ? "Change your password" : "Set a password for your account"} />
 
         <div className="space-y-4 max-w-md">
@@ -368,6 +379,8 @@ function SecurityTab({ profile, currentPassword, newPassword, confirmPassword, s
             <Lock className="h-4 w-4" /> Change Password
           </Button>
         </div>
+          </>
+        )}
       </Card>
 
       {/* ───────── MFA ───────── */}
@@ -469,8 +482,27 @@ function SecurityTab({ profile, currentPassword, newPassword, confirmPassword, s
    SESSIONS TAB
    ══════════════════════════════════════════════════ */
 
-function SessionsTab({ sessions, prefs, saving, handleRevokeSession, handleRevokeAll, handleSavePrefs, setPrefs, handleNavigateBilling, profile }: {
-  sessions: SessionInfo[]; prefs: NotificationPrefs; saving: string | null; handleRevokeSession: (id: string) => Promise<void>; handleRevokeAll: () => Promise<void>; handleSavePrefs: () => Promise<void>; setPrefs: (v: NotificationPrefs | ((prev: NotificationPrefs) => NotificationPrefs)) => void; handleNavigateBilling: () => void; profile: ProfileData | null }) {
+function planDescription(profile: ProfileData | null, usage: { scans?: number; repositories?: number } | null): string {
+  const ent = profile?.entitlements
+  if (ent?.beta_entitlements_active) {
+    const scanCap = ent.limits?.max_scans_per_month
+    const repoCap = ent.limits?.max_repositories
+  const usageBits = [
+      scanCap != null ? `up to ${scanCap} scans/month` : null,
+      repoCap != null ? `up to ${repoCap} repositories` : null,
+      usage?.scans != null ? `${usage.scans} scans this period` : null,
+      usage?.repositories != null ? `${usage.repositories} repositories connected` : null,
+    ].filter(Boolean)
+    return `${ent.beta_label || 'Beta — Free Access'}${usageBits.length ? ` · ${usageBits.join(' · ')}` : ''}`
+  }
+  if (profile?.plan === 'plus') {return '50 scans per month · 5 repositories'}
+  if (profile?.plan === 'pro') {return 'Unlimited scans · Unlimited repositories'}
+  if (profile?.plan === 'free') {return '3 scans per month · 1 repository'}
+  return 'Enterprise-grade security'
+}
+
+function SessionsTab({ sessions, prefs, saving, handleRevokeSession, handleRevokeAll, handleSavePrefs, setPrefs, handleNavigateBilling, profile, usage }: {
+  sessions: SessionInfo[]; prefs: NotificationPrefs; saving: string | null; handleRevokeSession: (id: string) => Promise<void>; handleRevokeAll: () => Promise<void>; handleSavePrefs: () => Promise<void>; setPrefs: (v: NotificationPrefs | ((prev: NotificationPrefs) => NotificationPrefs)) => void; handleNavigateBilling: () => void; profile: ProfileData | null; usage: { scans?: number; repositories?: number } | null }) {
 
   return (
     <div className="space-y-6">
@@ -555,13 +587,15 @@ function SessionsTab({ sessions, prefs, saving, handleRevokeSession, handleRevok
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-primary/15 rounded-xl border border-primary/30"><Zap className="h-5 w-5 text-primary" /></div>
             <div>
-              <p className="text-sm font-medium text-foreground">Current Plan: <span className="text-primary capitalize">{profile?.plan || 'Free'}</span></p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {profile?.plan === 'free' ? '3 scans per month · 1 repository' :
-                 profile?.plan === 'plus' ? '50 scans per month · 5 repositories' :
-                 profile?.plan === 'pro' ? 'Unlimited scans · Unlimited repositories' :
-                 'Enterprise-grade security'}
+              <p className="text-sm font-medium text-foreground">
+                Current Plan:{' '}
+                <span className="text-primary capitalize">
+                  {profile?.entitlements?.beta_entitlements_active
+                    ? (profile.entitlements.beta_label || 'Beta — Free Access')
+                    : (profile?.plan || 'Free')}
+                </span>
               </p>
+              <p className="text-xs text-muted-foreground mt-0.5">{planDescription(profile, usage)}</p>
             </div>
           </div>
           <Button variant="primary" onClick={handleNavigateBilling}>Manage Billing <ChevronRight className="h-4 w-4" /></Button>
@@ -613,6 +647,7 @@ export function SettingsPage() {
 
   /* ── Sessions ── */
   const [sessions, setSessions] = useState<SessionInfo[]>([])
+  const [usageSnapshot, setUsageSnapshot] = useState<{ scans?: number; repositories?: number } | null>(null)
 
   /* ── Danger Zone ── */
   const [showDeleteModal, setShowDeleteModal] = useState(false)
@@ -637,6 +672,15 @@ export function SettingsPage() {
         setPrefs(prefsData)
         setSessions(sessionsData)
         setApiKeys(keysData)
+        try {
+          const subRes = await apiClient.get<{ scans_this_period?: number; repositories_count?: number }>('/billing/subscription')
+          setUsageSnapshot({
+            scans: subRes.data.scans_this_period,
+            repositories: subRes.data.repositories_count,
+          })
+        } catch {
+          setUsageSnapshot(null)
+        }
       } catch (err: any) {
         addToast('error', err?.response?.data?.detail || 'Failed to load settings')
       } finally {
@@ -911,7 +955,7 @@ export function SettingsPage() {
               <SessionsTab sessions={sessions} prefs={prefs} saving={saving}
                 handleRevokeSession={handleRevokeSession} handleRevokeAll={handleRevokeAll}
                 handleSavePrefs={handleSavePrefs} setPrefs={setPrefs}
-                handleNavigateBilling={handleNavigateBilling} profile={profile} />
+                handleNavigateBilling={handleNavigateBilling} profile={profile} usage={usageSnapshot} />
             )}
           </motion.div>
         </AnimatePresence>

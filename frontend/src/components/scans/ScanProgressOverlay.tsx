@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 
+import { useElapsedTime } from '../../hooks/useElapsedTime'
 import { cn , formatDuration } from '../../lib/utils'
 import type { ScanStage, StageMetadata, TechnologyResult } from '../../types'
 import { Button } from '../ui-animated'
@@ -60,38 +61,6 @@ interface ScanProgressOverlayProps {
   showProgressPercent?: boolean
 }
 
-function useElapsedTime(startedAt: string | undefined, isRunning: boolean) {
-  const [elapsed, setElapsed] = useState(0)
-  const frozenRef = useRef(0)
-
-  useEffect(() => {
-    if (!isRunning) {
-      frozenRef.current = elapsed
-      return
-    }
-
-    if (startedAt) {
-      const startMs = new Date(startedAt).getTime()
-      const nowMs = Date.now()
-      if (!isNaN(startMs) && startMs > 0) {
-        setElapsed(Math.floor((nowMs - startMs) / 1000))
-      }
-    }
-
-    const interval = setInterval(() => {
-      if (startedAt) {
-        const startMs = new Date(startedAt).getTime()
-        const nowMs = Date.now()
-        if (!isNaN(startMs) && startMs > 0) {
-          setElapsed(Math.floor((nowMs - startMs) / 1000))
-        }
-      }
-    }, 1000)
-    return () => clearInterval(interval)
-  }, [startedAt, isRunning])
-
-  return isRunning ? elapsed : frozenRef.current
-}
 
 export function ScanProgressOverlay({
   isOpen,
@@ -118,7 +87,7 @@ export function ScanProgressOverlay({
   showProgressPercent = false,
 }: ScanProgressOverlayProps) {
   const isRunning = isOpen && !isComplete && !hasFailed
-  const elapsed = useElapsedTime(startedAt, isRunning)
+  const elapsed = useElapsedTime(startedAt, !isRunning)
   const completeHandledRef = useRef(false)
   const onCompleteRef = useRef(onComplete)
   onCompleteRef.current = onComplete
@@ -442,7 +411,7 @@ export function ScanProgressOverlay({
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: 10 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="w-full max-w-lg rounded-2xl border border-white/[0.08] bg-[#0a0a14] shadow-2xl max-h-[85vh] overflow-y-auto"
+            className="relative w-full max-w-lg rounded-2xl border border-white/15 bg-slate-900/55 backdrop-blur-xl saturate-150 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)] shadow-2xl max-h-[85vh] overflow-y-auto"
           >
             {content}
           </motion.div>

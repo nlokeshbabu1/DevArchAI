@@ -73,6 +73,7 @@ interface ScanResultsDashboardProps {
   onRegeneratePatch?: (findingId: string) => void
   onBatchCreatePR?: (findingIds: string[]) => void
   hideHeaderActions?: boolean
+  hideSummaryHero?: boolean
 }
 
 export function ScanResultsDashboard({
@@ -80,6 +81,7 @@ export function ScanResultsDashboard({
   severityFilter, sortBy, expandedFinding, searchQuery,
   onSeverityFilterChange, onSortByChange, onExpandedFindingChange,
   onSearchQueryChange, onRescan, onCreatePR, onRegeneratePatch,
+  hideSummaryHero = false,
 }: ScanResultsDashboardProps) {
   const [drawerFindingId, setDrawerFindingId] = useState<string | null>(null)
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null)
@@ -166,15 +168,17 @@ export function ScanResultsDashboard({
       <div className="py-4 lg:py-6 space-y-4">
 
         {/* ===== SECTION 1: Repository Summary ===== */}
-        <SecurityHero
-          scoreData={scoreData}
-          repoName={repoName}
-          branch={result.branch}
-          commitHash={result.commit_hash}
-          completedAt={result.completed_at}
+        {!hideSummaryHero && (
+          <SecurityHero
+            scoreData={scoreData}
+            repoName={repoName}
+            branch={result.branch}
+            commitHash={result.commit_hash}
+            completedAt={result.completed_at}
             status={result.completion_state || result.status}
-          analysisDuration={result.analysis_duration_seconds}
-        />
+            analysisDuration={result.analysis_duration_seconds}
+          />
+        )}
 
         {/* Empty State */}
         {isEmpty ? (

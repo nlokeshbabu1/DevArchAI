@@ -108,12 +108,30 @@ def _serialize_pod(pod: Any) -> dict[str, Any]:
             (c for c in (pod.spec.containers or []) if c.name == cs.name),
             None,
         )
+        waiting = cs.state.waiting
+        terminated = cs.state.terminated
+        last_term = cs.last_state.terminated if cs.last_state else None
+        probes = None
+        if spec_container:
+            probes = {
+                "liveness": spec_container.liveness_probe is not None,
+                "readiness": spec_container.readiness_probe is not None,
+                "startup": spec_container.startup_probe is not None,
+            }
         containers.append(
             {
                 "name": cs.name,
                 "ready": cs.ready,
                 "restart_count": cs.restart_count,
                 "image": cs.image,
+                "waiting_reason": waiting.reason if waiting else None,
+                "waiting_message": waiting.message if waiting else None,
+                "terminated_reason": terminated.reason if terminated else None,
+                "terminated_exit_code": terminated.exit_code if terminated else None,
+                "terminated_message": terminated.message if terminated else None,
+                "last_terminated_reason": last_term.reason if last_term else None,
+                "last_terminated_exit_code": last_term.exit_code if last_term else None,
+                "probes": probes,
                 "requests": (
                     dict(spec_container.resources.requests)
                     if spec_container and spec_container.resources and spec_container.resources.requests
@@ -164,17 +182,31 @@ def _serialize_deployment(dep: Any) -> dict[str, Any]:
     }
 
 
-def _serialize_service(svc: Any) -> dict[str, Any]:
+def _serialize_service(svc: Any, *, ready_endpoints: int = 0) -> dict[str, Any]:
+    selector = dict(svc.spec.selector or {})
     return {
         "namespace": svc.metadata.namespace,
         "name": svc.metadata.name,
         "type": svc.spec.type,
         "cluster_ip": svc.spec.cluster_ip,
+        "selector": selector,
+        "ready_endpoints": ready_endpoints,
         "ports": [
             {"port": p.port, "protocol": p.protocol, "name": p.name}
             for p in (svc.spec.ports or [])
         ],
     }
+
+
+def _endpoint_ready_counts(endpoints: list[Any]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for ep in endpoints:
+        key = f"{ep.metadata.namespace}/{ep.metadata.name}"
+        ready = 0
+        for subset in ep.subsets or []:
+            ready += len(subset.addresses or [])
+        counts[key] = ready
+    return counts
 
 
 def _serialize_ingress(ing: Any) -> dict[str, Any]:
@@ -226,6 +258,11 @@ async def collect_cluster_snapshot(
     ingresses = networking.list_ingress_for_all_namespaces(_request_timeout=30).items
     namespaces = core.list_namespace(_request_timeout=30).items
     events = core.list_event_for_all_namespaces(_request_timeout=30).items
+    try:
+        endpoint_items = core.list_endpoints_for_all_namespaces(_request_timeout=30).items
+    except Exception:
+        endpoint_items = []
+    endpoint_ready = _endpoint_ready_counts(endpoint_items)
 
     node_ready = sum(1 for n in nodes if _node_status(n) == "Ready")
     pod_counts = _pod_phase_counts(pods)
@@ -313,7 +350,13 @@ async def collect_cluster_snapshot(
         pods=[_serialize_pod(p) for p in pods[:500]],
         namespaces=[_serialize_namespace(n) for n in namespaces],
         deployments=[_serialize_deployment(d) for d in deployments[:200]],
-        services=[_serialize_service(s) for s in services[:200]],
+        services=[
+            _serialize_service(
+                s,
+                ready_endpoints=endpoint_ready.get(f"{s.metadata.namespace}/{s.metadata.name}", 0),
+            )
+            for s in services[:200]
+        ],
         ingresses=[_serialize_ingress(i) for i in ingresses[:100]],
         events=serialized_events,
         security_findings=security_findings,

@@ -218,6 +218,26 @@ def get_scanners_for_stack(
     return sorted([sid for sid, info in applicability.items() if info.applicable])
 
 
+def has_supported_infrastructure_files(repo_path: Path) -> bool:
+    """Return True when the repository contains DevArchAI-supported infrastructure inputs."""
+    try:
+        if (
+            _check_has_docker_files(repo_path)
+            or _check_has_kubernetes_files(repo_path)
+            or _check_has_terraform_files(repo_path)
+            or _check_has_github_actions(repo_path)
+            or detect_sca_scanners(repo_path)
+        ):
+            return True
+        if list(repo_path.rglob("Jenkinsfile")) or list(repo_path.rglob(".gitlab-ci.yml")):
+            return True
+        if list(repo_path.rglob("ansible.cfg")) or list(repo_path.rglob("Chart.yaml")):
+            return True
+    except (PermissionError, OSError):
+        return False
+    return False
+
+
 def get_skipped_scanners(
     repo_path: Path,
     detected_stack: dict[str, Any] | None,

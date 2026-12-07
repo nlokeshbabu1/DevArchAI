@@ -13,6 +13,7 @@ import structlog
 
 from app.ai.context_engine import is_llm_rate_limited, mark_llm_rate_limited, _extract_json_payload
 from app.ai.engine import get_llm_provider
+from app.ai.llm_retry import is_permanent_llm_error, is_transient_llm_error, throttled_llm_call
 from app.config import settings
 from app.services.remediation_patch import PatchValidationError, apply_unified_diff, build_unified_diff
 
@@ -43,12 +44,20 @@ def _build_patch_prompt(
     related_paths: list[str],
 ) -> str:
     line_no = finding.get("line_number")
+    numbered_lines = [
+        f"{idx + 1:6d}| {line}"
+        for idx, line in enumerate(file_content.splitlines())
+    ]
     snippet = file_content
+    focus_region = file_content
     if line_no and isinstance(line_no, int):
         lines = file_content.splitlines()
         start = max(0, line_no - 15)
         end = min(len(lines), line_no + 15)
         snippet = "\n".join(lines[start:end])
+        focus_region = "\n".join(numbered_lines[start:end])
+    else:
+        focus_region = "\n".join(numbered_lines[: min(40, len(numbered_lines))])
 
     finding_payload = {
         "finding_id": finding.get("finding_id"),
@@ -78,22 +87,31 @@ def _build_patch_prompt(
         "- Do NOT replace the entire file unless absolutely required; prefer minimal hunks.\n"
         "- Do NOT invent a different language, base image family, or workload architecture.\n"
         "- If you cannot produce a safe diff, set manual_remediation=true and leave unified_diff empty.\n"
+        "- Use ONLY the numbered file content below; do not invent or assume file text.\n"
+        "- Change ONLY lines required for the finding; preserve all unrelated content and ordering.\n"
         f"- PROMPT_VERSION={PROMPT_VERSION}\n"
         f"Repository context (discovered): {json.dumps(discovery_summary, ensure_ascii=True)[:4000]}\n"
         f"Related paths (advisory): {json.dumps(related_paths[:8], ensure_ascii=True)}\n"
         f"Finding: {json.dumps(finding_payload, ensure_ascii=True)[:6000]}\n"
-        f"ACTUAL file path: {rel_path}\n"
-        f"ACTUAL file content (may be truncated):\n```\n{file_content[:MAX_FILE_CHARS]}\n```\n"
-        f"Focus region around reported line:\n```\n{snippet[:8000]}\n```\n"
+        f"ACTUAL target file path (must match diff paths): {rel_path}\n"
+        f"Reported line number: {line_no}\n"
+        f"ACTUAL file content with line numbers (may be truncated):\n```\n"
+        f"{chr(10).join(numbered_lines[: min(len(numbered_lines), MAX_FILE_CHARS // 80)])}\n```\n"
+        f"Focus region around reported line:\n```\n{focus_region[:8000]}\n```\n"
+        f"Snippet without line numbers (reference only):\n```\n{snippet[:8000]}\n```\n"
     )
 
 
 async def _call_llm(prompt: str) -> str:
     provider = get_llm_provider()
-    result = provider.generate(prompt)
-    if inspect.isawaitable(result):
-        result = await result
-    return str(result)
+
+    async def _invoke() -> str:
+        result = provider.generate(prompt)
+        if inspect.isawaitable(result):
+            result = await result
+        return str(result)
+
+    return await throttled_llm_call(_invoke, operation="remediation_patch")
 
 
 async def generate_unified_diff_patch(
@@ -111,8 +129,9 @@ async def generate_unified_diff_patch(
     """
     if is_llm_rate_limited():
         return {
-            "status": "manual_required",
+            "status": "provider_unavailable",
             "reason": "LLM temporarily unavailable (rate limit)",
+            "retryable": True,
             "manual_guidance": finding.get("recommendation") or "Apply fix manually per finding recommendation.",
         }
 
@@ -129,12 +148,26 @@ async def generate_unified_diff_patch(
         payload = _parse_patch_response(raw)
     except Exception as exc:
         err = str(exc)
-        if "rate" in err.lower() or "429" in err:
+        if is_transient_llm_error(exc):
             mark_llm_rate_limited(60.0)
+            return {
+                "status": "provider_unavailable",
+                "reason": f"LLM temporarily unavailable (rate limit): {err[:160]}",
+                "retryable": True,
+                "manual_guidance": finding.get("recommendation") or "",
+            }
+        if is_permanent_llm_error(exc):
+            return {
+                "status": "manual_required",
+                "reason": f"Patch generation failed (provider error): {err[:200]}",
+                "retryable": False,
+                "manual_guidance": finding.get("recommendation") or "",
+            }
         logger.warning("Patch LLM generation failed", error=err, finding_id=finding.get("finding_id"))
         return {
             "status": "manual_required",
             "reason": f"Patch generation failed: {err[:200]}",
+            "retryable": False,
             "manual_guidance": finding.get("recommendation") or "",
         }
 

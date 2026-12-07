@@ -38,20 +38,22 @@ describe('Landing Page', () => {
     return render(
       <BrowserRouter>
         <Landing />
-      </BrowserRouter>
+      </BrowserRouter>,
     )
   }
 
   it('renders hero section with main heading', () => {
     renderLanding()
     const heroHeading = screen.getByRole('heading', { level: 1 })
-    expect(heroHeading.textContent).toMatch(/secure your devops stack before production/i)
+    expect(heroHeading.textContent).toMatch(/ship secure/i)
+    expect(heroHeading.textContent).toMatch(/scale with confidence/i)
   })
 
   it('renders CTA buttons', () => {
     renderLanding()
-    expect(screen.getAllByText(/Start Free Scan/i).length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByText(/Explore Features/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/Start Free Scan/i).length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText(/Explore Platform/i)).toBeInTheDocument()
+    expect(screen.getByText(/Start Your First Scan/i)).toBeInTheDocument()
   })
 
   it('renders hero trust markers', () => {
@@ -61,16 +63,15 @@ describe('Landing Page', () => {
     expect(screen.getByText('Instant results')).toBeInTheDocument()
   })
 
-  it('renders architecture section with pipeline steps', () => {
+  it('renders how-it-works section with pipeline steps', () => {
     renderLanding()
-    const sectionHeading = screen.getAllByRole('heading', { level: 2 })
-      .find(h => /from repository to production readiness/i.test(h.textContent || ''))
+    const sectionHeading = screen
+      .getAllByRole('heading', { level: 2 })
+      .find((h) => /three steps to actionable security/i.test(h.textContent || ''))
     expect(sectionHeading).toBeDefined()
-    // Six pipeline steps are rendered as level-3 headings
-    expect(screen.getAllByRole('heading', { level: 3 }).length).toBeGreaterThanOrEqual(6)
-    expect(screen.getByText('Connect Your Repository')).toBeInTheDocument()
-    expect(screen.getByText('Technology Detection')).toBeInTheDocument()
-    expect(screen.getByText('Security Scan')).toBeInTheDocument()
+    expect(screen.getByText('Connect your repository')).toBeInTheDocument()
+    expect(screen.getByText('Analyse security and configuration risks')).toBeInTheDocument()
+    expect(screen.getByText('Understand findings and improve production readiness')).toBeInTheDocument()
   })
 
   it('renders supported technologies section', () => {
@@ -79,6 +80,14 @@ describe('Landing Page', () => {
     expect(screen.getAllByText('Kubernetes').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('Terraform').length).toBeGreaterThanOrEqual(1)
     expect(screen.getAllByText('GitHub Actions').length).toBeGreaterThanOrEqual(1)
+  })
+
+  it('renders product capabilities', () => {
+    renderLanding()
+    const features = within(document.getElementById('features') as HTMLElement)
+    expect(features.getByText('Infrastructure as Code')).toBeInTheDocument()
+    expect(features.getByText('Secret detection')).toBeInTheDocument()
+    expect(screen.getByText(/Security intelligence/i)).toBeInTheDocument()
   })
 
   it('renders pricing plans', async () => {
@@ -98,8 +107,9 @@ describe('Landing Page', () => {
 
   it('renders final call-to-action section', () => {
     renderLanding()
-    const ctaHeading = screen.getAllByRole('heading', { level: 2 })
-      .find(h => /secure your pipeline/i.test(h.textContent || ''))
+    const ctaHeading = screen
+      .getAllByRole('heading', { level: 2 })
+      .find((h) => /make every deployment more secure/i.test(h.textContent || ''))
     expect(ctaHeading).toBeDefined()
     expect(screen.getByText(/See How It Works/i)).toBeInTheDocument()
   })
@@ -122,5 +132,12 @@ describe('Landing Page', () => {
     expect(screen.getByText('Documentation')).toBeInTheDocument()
     expect(screen.getAllByText('Acceptable Use').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Contact Support')).toBeInTheDocument()
+  })
+
+  it('does not render a full-page background video on the landing page', () => {
+    renderLanding()
+    const background = screen.getByTestId('landing-page-background')
+    expect(background.querySelector('video')).toBeNull()
+    expect(background.querySelector('canvas')).not.toBeNull()
   })
 })

@@ -1,15 +1,19 @@
 import { motion, useInView } from 'framer-motion'
 import {
-  ArrowRight, Check, Shield, GitBranch, Search, Brain,
-  GitPullRequest, FileText,
+  ArrowRight,
+  Brain,
+  Check,
+  GitBranch,
+  Search,
+  Shield,
 } from 'lucide-react'
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { AIAssistantSection } from '../components/landing/AIAssistantSection'
-import { BackgroundVideo } from '../components/landing/BackgroundVideo'
 import { FAQ } from '../components/landing/FAQ'
 import { HeroVideo } from '../components/landing/HeroVideo'
+import { LandingPageBackground } from '../components/landing/LandingPageBackground'
 import { HeroProductPreview, LandingProductPreview } from '../components/landing/LandingProductPreview'
 import { MagneticButton } from '../components/landing/MagneticButton'
 import { Navbar } from '../components/landing/Navbar'
@@ -22,67 +26,57 @@ import { Button } from '../components/ui-animated'
 import { useProductConfigState } from '../hooks/useProductConfig'
 
 function SectionDivider() {
-  return <div className="h-px bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" />
+  return (
+    <div
+      className="mx-auto h-px max-w-4xl bg-gradient-to-r from-transparent via-cyan-500/15 to-transparent"
+      aria-hidden
+    />
+  )
 }
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 0, y: 24 },
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { duration: 0.5, delay: i * 0.08, ease: [0.16, 1, 0.3, 1] },
+    transition: { duration: 0.55, delay: i * 0.09, ease: [0.16, 1, 0.3, 1] },
   }),
 }
 
 const storySteps = [
   {
     icon: GitBranch,
-    title: 'Connect Your Repository',
-    description: 'Sign up, then connect GitHub or GitLab — or start a scan from a public repository URL.',
-    color: 'text-blue-400',
-    bg: 'bg-blue-500/10',
-  },
-  {
-    icon: Search,
-    title: 'Technology Detection',
-    description: 'DevArchAI detects Docker, Kubernetes, Terraform, CI/CD configs, and cloud-related files in the repo.',
-    color: 'text-purple-400',
-    bg: 'bg-purple-500/10',
-  },
-  {
-    icon: Shield,
-    title: 'Security Scan',
-    description: 'Registered scanners and policy rules surface misconfigurations, secrets, and dependency risks.',
-    color: 'text-orange-400',
-    bg: 'bg-orange-500/10',
-  },
-  {
-    icon: Brain,
-    title: 'AI Fix Recommendations',
-    description: 'Eligible findings receive RAG-backed remediation; informational items remain visible without LLM analysis.',
-    color: 'text-green-400',
-    bg: 'bg-green-500/10',
-  },
-  {
-    icon: GitPullRequest,
-    title: 'Pull Request Creation',
-    description: 'Where permissions allow, open PRs with suggested fixes from the dashboard.',
-    color: 'text-cyan-400',
+    title: 'Connect your repository',
+    description: 'Sign up and connect GitHub or GitLab, or start from a public repository URL.',
+    color: 'text-cyan-300',
     bg: 'bg-cyan-500/10',
   },
   {
-    icon: FileText,
-    title: 'Compliance Reports',
-    description: 'Export findings and reports for audits within your plan limits.',
-    color: 'text-primary',
-    bg: 'bg-primary/10',
+    icon: Search,
+    title: 'Analyse security and configuration risks',
+    description:
+      'DevArchAI detects technologies in the repo and runs registered scanners and policy checks for misconfigurations, secrets, and dependency issues.',
+    color: 'text-blue-300',
+    bg: 'bg-blue-500/10',
+  },
+  {
+    icon: Brain,
+    title: 'Understand findings and improve production readiness',
+    description:
+      'Review severities and rule IDs as soon as the security phase completes. Optional AI remediation augments eligible scanner findings.',
+    color: 'text-indigo-300',
+    bg: 'bg-indigo-500/10',
   },
 ]
 
 function StoryStep({
-  step, index, isLast,
+  step,
+  index,
+  isLast,
 }: {
-  step: typeof storySteps[0]; index: number; isLast: boolean
+  step: (typeof storySteps)[0]
+  index: number
+  isLast: boolean
 }) {
   const Icon = step.icon
   const ref = useRef<HTMLDivElement>(null)
@@ -91,27 +85,37 @@ function StoryStep({
   return (
     <motion.div
       ref={ref}
-      className="relative flex gap-6 pb-6"
-      initial={{ opacity: 0, x: -20 }}
+      className="relative flex gap-6 pb-8"
+      initial={{ opacity: 0, x: -16 }}
       animate={inView ? { opacity: 1, x: 0 } : {}}
-      transition={{ delay: index * 0.1, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ delay: index * 0.12, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
     >
       {!isLast && (
-        <div className="absolute left-6 top-14 bottom-0 w-px bg-gradient-to-b from-white/10 to-transparent" />
+        <div
+          className="absolute bottom-0 left-6 top-14 w-px bg-gradient-to-b from-cyan-500/30 to-transparent"
+          aria-hidden
+        />
       )}
-      <div className="relative flex-shrink-0">
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center border border-white/[0.06] ${step.bg}`}>
-          <Icon className={`h-5 w-5 ${step.color}`} />
-        </div>
-        <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#0B1020] border-2 border-primary/40 flex items-center justify-center">
-          <span className="text-[8px] font-bold text-primary">{index + 1}</span>
+      <div className="relative shrink-0">
+        <motion.div
+          className={`flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.1] ${step.bg} backdrop-blur-sm`}
+          whileHover={{ scale: 1.04 }}
+          transition={{ duration: 0.2 }}
+        >
+          <Icon className={`h-5 w-5 ${step.color}`} aria-hidden />
+        </motion.div>
+        <div className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-cyan-500/30 bg-[#030711]">
+          <span className="text-[8px] font-bold text-cyan-300">{index + 1}</span>
         </div>
       </div>
       <div className="flex-1 pt-1">
-        <div className="p-4 rounded-xl border border-white/[0.06] bg-white/[0.02] hover:border-white/[0.1] transition-colors duration-300">
-          <h3 className="text-base font-semibold text-white mb-1">{step.title}</h3>
-          <p className="text-sm text-slate-400 leading-relaxed">{step.description}</p>
-        </div>
+        <motion.div
+          className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 backdrop-blur-md transition-colors duration-300 hover:border-cyan-500/20"
+          whileHover={{ y: -2 }}
+        >
+          <h3 className="mb-1 text-base font-semibold text-white">{step.title}</h3>
+          <p className="text-sm leading-relaxed text-slate-400">{step.description}</p>
+        </motion.div>
       </div>
     </motion.div>
   )
@@ -125,36 +129,50 @@ export function Landing() {
     navigate('/register')
   }, [navigate])
 
+  const explorePlatform = useCallback(() => {
+    document.getElementById('product-preview')?.scrollIntoView({ behavior: 'smooth' })
+  }, [])
+
   const trustMarkers = config.beta_access_mode
     ? ['Free access during Beta', 'No payment during Beta', 'Usage limits apply']
     : ['No credit card required', 'Free tier available', 'Instant results']
 
+  useEffect(() => {
+    if (window.location.hash) {
+      return
+    }
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual'
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }, [])
+
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#050814]">
+    <div className="min-h-screen overflow-x-hidden bg-[#030711] text-slate-100">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:left-4 focus:top-4 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-white"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-primary focus:px-3 focus:py-2 focus:text-white"
       >
         Skip to main content
       </a>
-      <BackgroundVideo />
+      <LandingPageBackground />
       <div className="relative z-[1]">
         <Navbar />
 
         <main id="main-content">
           {/* Hero */}
-          <section className="relative pt-24 pb-16 lg:pt-28 lg:pb-20 overflow-hidden">
+          <section className="relative overflow-hidden pb-16 pt-24 lg:pb-24 lg:pt-32">
             <div
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  'radial-gradient(ellipse 70% 55% at 50% 0%, rgba(124, 92, 255, 0.12), transparent 55%)',
+                  'radial-gradient(ellipse 50% 42% at 18% 32%, rgba(56, 189, 248, 0.05), transparent 56%), radial-gradient(ellipse 48% 40% at 82% 22%, rgba(79, 141, 255, 0.045), transparent 52%)',
               }}
               aria-hidden
             />
 
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-              <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+            <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
                 <div className="text-center lg:text-left">
                   <motion.div
                     custom={0}
@@ -163,29 +181,39 @@ export function Landing() {
                     animate="visible"
                     className="mb-6 flex justify-center lg:justify-start"
                   >
-                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] backdrop-blur-sm">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/20 bg-white/[0.04] px-3 py-1.5 backdrop-blur-md">
                       <span className="relative flex h-1.5 w-1.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400" />
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-400 opacity-75" />
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-cyan-400" />
                       </span>
-                      <span className="text-xs font-medium text-slate-400">
+                      <span className="text-xs font-medium text-slate-300">
                         {config.beta_access_mode
                           ? config.beta_label || 'DevArchAI Beta — Free Access'
-                          : 'Enterprise DevSecOps scanning'}
+                          : 'AI-Powered DevSecOps Platform'}
                       </span>
                     </div>
                   </motion.div>
+
+                  <motion.p
+                    custom={0}
+                    variants={fadeUp}
+                    initial="hidden"
+                    animate="visible"
+                    className="mb-3 text-sm font-semibold tracking-wide text-cyan-300/90"
+                  >
+                    DevArchAI
+                  </motion.p>
 
                   <motion.h1
                     custom={1}
                     variants={fadeUp}
                     initial="hidden"
                     animate="visible"
-                    className="display-xl text-white mb-6"
+                    className="display-xl mb-6 text-balance text-white"
                   >
-                    Secure your{' '}
-                    <span className="gradient-text">DevOps stack</span>{' '}
-                    before production.
+                    Ship Secure.{' '}
+                    <span className="gradient-text">Build Reliable.</span>{' '}
+                    Scale with Confidence.
                   </motion.h1>
 
                   <motion.p
@@ -193,10 +221,10 @@ export function Landing() {
                     variants={fadeUp}
                     initial="hidden"
                     animate="visible"
-                    className="text-base sm:text-lg text-slate-400 leading-relaxed mb-8 max-w-xl mx-auto lg:mx-0"
+                    className="mx-auto mb-8 max-w-xl text-base leading-relaxed text-slate-400 sm:text-lg lg:mx-0"
                   >
-                    Discover infrastructure misconfigurations, container risks and CI/CD security issues before they reach
-                    production. Scan your repositories and get actionable AI-powered remediation.
+                    Bring application security, infrastructure analysis and DevOps intelligence together in one platform.
+                    Detect risks, understand findings and improve production readiness.
                   </motion.p>
 
                   <motion.div
@@ -204,25 +232,25 @@ export function Landing() {
                     variants={fadeUp}
                     initial="hidden"
                     animate="visible"
-                    className="flex flex-col sm:flex-row flex-wrap gap-3 mb-8 justify-center lg:justify-start"
+                    className="mb-8 flex flex-col flex-wrap justify-center gap-3 sm:flex-row lg:justify-start"
                   >
                     <MagneticButton onClick={handleStartScan}>
                       <Button
                         variant="primary"
                         size="lg"
-                        className="btn-premium h-[50px] px-7 text-sm font-semibold w-full sm:w-auto"
+                        className="btn-premium h-[50px] w-full px-7 text-sm font-semibold sm:w-auto"
                       >
                         {config.beta_access_mode ? 'Join Beta — Free' : 'Start Free Scan'}
-                        <ArrowRight className="h-4 w-4 ml-1.5" />
+                        <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />
                       </Button>
                     </MagneticButton>
                     <Button
                       variant="secondary"
                       size="lg"
-                      onClick={() => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' })}
-                      className="btn-secondary-premium h-[50px] px-7 text-sm font-semibold w-full sm:w-auto"
+                      onClick={explorePlatform}
+                      className="btn-secondary-premium h-[50px] w-full px-7 text-sm font-semibold sm:w-auto"
                     >
-                      Explore Features
+                      Explore Platform
                     </Button>
                   </motion.div>
 
@@ -231,7 +259,7 @@ export function Landing() {
                     variants={fadeUp}
                     initial="hidden"
                     animate="visible"
-                    className="text-xs text-slate-500 mb-4 text-center lg:text-left"
+                    className="mb-4 text-center text-xs text-slate-500 lg:text-left"
                   >
                     Registration required to connect private repositories and save scan history.
                   </motion.p>
@@ -241,7 +269,7 @@ export function Landing() {
                     variants={fadeUp}
                     initial="hidden"
                     animate="visible"
-                    className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-400 justify-center lg:justify-start"
+                    className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-slate-400 lg:justify-start"
                   >
                     {trustMarkers.map((item) => (
                       <div key={item} className="flex items-center gap-2">
@@ -270,14 +298,19 @@ export function Landing() {
           </span>
           <SectionDivider />
 
-          <div className="py-6">
-            <WhyDevArchAI />
-          </div>
+          <WhyDevArchAI />
           <SectionDivider />
 
-          <section id="how-it-works" className="py-16 lg:py-24 scroll-mt-20">
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="grid lg:grid-cols-2 gap-12 lg:gap-16 items-start">
+          <section id="how-it-works" className="relative scroll-mt-20 py-16 lg:py-24">
+            <div
+              className="pointer-events-none absolute inset-0 opacity-60"
+              style={{
+                background: 'radial-gradient(ellipse 50% 40% at 80% 50%, rgba(79, 141, 255, 0.06), transparent 60%)',
+              }}
+              aria-hidden
+            />
+            <div className="container relative mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="grid items-start gap-12 lg:grid-cols-2 lg:gap-16">
                 <div className="lg:sticky lg:top-24">
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
@@ -285,13 +318,11 @@ export function Landing() {
                     viewport={{ once: true }}
                     transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
                   >
-                    <p className="text-sm font-medium text-primary mb-3">How it works</p>
-                    <h2 className="display-lg text-white mb-4">
-                      From repository to production readiness
-                    </h2>
-                    <p className="text-base text-slate-400 max-w-lg leading-relaxed">
-                      One scan runs detection, policy checks, and optional AI remediation. Results appear as soon as the
-                      security phase completes.
+                    <p className="mb-3 text-sm font-medium text-cyan-300/90">How it works</p>
+                    <h2 className="display-lg mb-4 text-white">Three steps to actionable security</h2>
+                    <p className="max-w-lg text-base leading-relaxed text-slate-400">
+                      Connect code, run scanners on detected technologies, and act on findings — with results available
+                      when the security phase completes.
                     </p>
                   </motion.div>
                 </div>
@@ -316,15 +347,15 @@ export function Landing() {
           <RepositoryIntegrationsSection />
           <SectionDivider />
 
-          <section id="live-demo" className="relative py-16 lg:py-20 overflow-hidden scroll-mt-20">
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-              <div className="text-center mb-10 space-y-3 max-w-2xl mx-auto">
+          <section id="live-demo" className="relative scroll-mt-20 overflow-hidden py-16 lg:py-20">
+            <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="mx-auto mb-10 max-w-2xl space-y-3 text-center">
                 <h2 className="display-lg text-white">Walkthrough</h2>
                 <p className="text-base text-slate-400">
                   Optional video overview of the scan flow — the in-app UI above reflects the live product.
                 </p>
               </div>
-              <div className="max-w-4xl mx-auto rounded-2xl border border-white/[0.08] bg-[#0a0f1e]/80 backdrop-blur-md overflow-hidden">
+              <div className="mx-auto max-w-4xl overflow-hidden rounded-2xl border border-white/[0.1] bg-[#060b16]/80 shadow-[0_32px_64px_-24px_rgba(0,0,0,0.65)] backdrop-blur-md">
                 <HeroVideo />
               </div>
             </div>
@@ -341,27 +372,32 @@ export function Landing() {
           </div>
           <SectionDivider />
 
-          <section className="py-16 lg:py-24 relative overflow-hidden">
-            <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+          <section className="relative overflow-hidden py-16 lg:py-24">
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(ellipse 70% 60% at 50% 100%, rgba(56, 189, 248, 0.12), transparent 55%)',
+              }}
+              aria-hidden
+            />
+            <div className="container relative z-10 mx-auto px-4 sm:px-6 lg:px-8">
               <motion.div
-                className="max-w-3xl mx-auto text-center"
+                className="mx-auto max-w-3xl text-center"
                 initial={{ opacity: 0, y: 24 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: '-80px' }}
                 transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
               >
-                <h2 className="display-lg text-white mb-4">
-                  Secure your pipeline{' '}
-                  <span className="gradient-text">today</span>
-                </h2>
-                <p className="text-base text-slate-400 max-w-xl mx-auto leading-relaxed mb-6">
-                  Detect vulnerabilities, secrets, and misconfigurations before deployment.
+                <h2 className="display-lg mb-4 text-white">Make Every Deployment More Secure.</h2>
+                <p className="mx-auto mb-6 max-w-xl text-base leading-relaxed text-slate-400">
+                  Start with a free scan, connect your repositories, and see real findings from registered scanners.
                 </p>
-                <div className="flex flex-row flex-wrap gap-3 justify-center">
+                <div className="flex flex-row flex-wrap justify-center gap-3">
                   <MagneticButton onClick={() => navigate('/register')}>
                     <Button variant="primary" size="lg" className="btn-premium h-[50px] px-7 text-sm font-semibold">
-                      Start Free Scan
-                      <ArrowRight className="h-4 w-4 ml-1.5" />
+                      Start Your First Scan
+                      <ArrowRight className="ml-1.5 h-4 w-4" aria-hidden />
                     </Button>
                   </MagneticButton>
                   <Button
@@ -379,54 +415,92 @@ export function Landing() {
         </main>
 
         <footer
-          className="border-t border-white/[0.06] py-10 pb-[max(2.5rem,env(safe-area-inset-bottom))]"
+          className="border-t border-white/[0.08] py-10 pb-[max(2.5rem,env(safe-area-inset-bottom))]"
           role="contentinfo"
         >
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
+            <div className="mb-10 grid grid-cols-2 gap-8 md:grid-cols-4">
               <div className="col-span-2 md:col-span-1">
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="flex items-center justify-center w-7 h-7 rounded-md bg-primary/10 border border-primary/20">
-                    <Shield className="h-3.5 w-3.5 text-primary" aria-hidden />
+                <div className="mb-3 flex items-center gap-2">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-md border border-cyan-500/20 bg-cyan-500/10">
+                    <Shield className="h-3.5 w-3.5 text-cyan-300" aria-hidden />
                   </div>
                   <span className="text-sm font-semibold text-white">DevArchAI</span>
                 </div>
-                <p className="text-sm text-slate-400 leading-relaxed max-w-xs">
-                  AI-assisted DevOps security scanning for infrastructure-as-code and repositories.
+                <p className="max-w-xs text-sm leading-relaxed text-slate-400">
+                  AI-assisted DevSecOps for infrastructure-as-code and connected repositories.
                 </p>
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-white mb-3">Product</h4>
+                <h4 className="mb-3 text-sm font-semibold text-white">Product</h4>
                 <ul className="space-y-1 text-sm text-slate-400">
-                  <li><a href="#features" className="block py-1.5 hover:text-white transition-colors">Features</a></li>
-                  <li><a href="#technologies" className="block py-1.5 hover:text-white transition-colors">Technologies</a></li>
-                  <li><a href="#pricing" className="block py-1.5 hover:text-white transition-colors">Pricing</a></li>
-                  <li><a href="#how-it-works" className="block py-1.5 hover:text-white transition-colors">How it works</a></li>
+                  <li>
+                    <a href="#features" className="block py-1.5 transition-colors hover:text-white">
+                      Capabilities
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#technologies" className="block py-1.5 transition-colors hover:text-white">
+                      Technologies
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#pricing" className="block py-1.5 transition-colors hover:text-white">
+                      Pricing
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#how-it-works" className="block py-1.5 transition-colors hover:text-white">
+                      How it works
+                    </a>
+                  </li>
                 </ul>
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-white mb-3">Resources</h4>
+                <h4 className="mb-3 text-sm font-semibold text-white">Resources</h4>
                 <ul className="space-y-1 text-sm text-slate-400">
-                  <li><a href="/docs" className="block py-1.5 hover:text-white transition-colors">Documentation</a></li>
-                  <li><a href="/docs/ai-recommendations" className="block py-1.5 hover:text-white transition-colors">AI Recommendations</a></li>
-                  <li><a href="#faq" className="block py-1.5 hover:text-white transition-colors">FAQ</a></li>
+                  <li>
+                    <a href="/docs" className="block py-1.5 transition-colors hover:text-white">
+                      Documentation
+                    </a>
+                  </li>
+                  <li>
+                    <a href="/docs/ai-recommendations" className="block py-1.5 transition-colors hover:text-white">
+                      AI Recommendations
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#faq" className="block py-1.5 transition-colors hover:text-white">
+                      FAQ
+                    </a>
+                  </li>
                 </ul>
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-white mb-3">Company</h4>
+                <h4 className="mb-3 text-sm font-semibold text-white">Company</h4>
                 <ul className="space-y-1 text-sm text-slate-400">
-                  <li><a href="mailto:support@devarchai.com" className="block py-1.5 hover:text-white transition-colors">Contact</a></li>
-                  <li><a href="/docs/getting-started" className="block py-1.5 hover:text-white transition-colors">Acceptable Use</a></li>
+                  <li>
+                    <a href="mailto:support@devarchai.com" className="block py-1.5 transition-colors hover:text-white">
+                      Contact
+                    </a>
+                  </li>
+                  <li>
+                    <a href="/docs/getting-started" className="block py-1.5 transition-colors hover:text-white">
+                      Acceptable Use
+                    </a>
+                  </li>
                 </ul>
               </div>
             </div>
-            <div className="border-t border-white/[0.06] pt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <p className="text-xs text-slate-400">
-                &copy; {new Date().getFullYear()} DevArchAI. All rights reserved.
-              </p>
+            <div className="flex flex-col items-center justify-between gap-4 border-t border-white/[0.06] pt-6 sm:flex-row">
+              <p className="text-xs text-slate-400">&copy; {new Date().getFullYear()} DevArchAI. All rights reserved.</p>
               <div className="flex items-center gap-4 text-xs text-slate-400">
-                <a href="/docs/getting-started" className="hover:text-white transition-colors py-1">Acceptable Use</a>
-                <a href="mailto:support@devarchai.com" className="hover:text-white transition-colors py-1">Contact Support</a>
+                <a href="/docs/getting-started" className="py-1 transition-colors hover:text-white">
+                  Acceptable Use
+                </a>
+                <a href="mailto:support@devarchai.com" className="py-1 transition-colors hover:text-white">
+                  Contact Support
+                </a>
               </div>
             </div>
           </div>
