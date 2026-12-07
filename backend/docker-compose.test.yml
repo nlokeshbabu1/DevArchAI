@@ -1,0 +1,28 @@
+# Isolated PostgreSQL for backend integration/migration tests only.
+# Does not publish to production; separate port (5433) avoids clobbering local dev DB on 5432.
+#
+# Start:  docker compose -f docker-compose.test.yml up -d
+# Stop:   docker compose -f docker-compose.test.yml down
+# Logs:   docker compose -f docker-compose.test.yml logs -f postgres-test
+
+services:
+  postgres-test:
+    image: pgvector/pgvector:pg15
+    container_name: devarchai-postgres-test
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: devarchai_test
+    volumes:
+      - devarchai_postgres_test_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d devarchai_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+volumes:
+  devarchai_postgres_test_data:
