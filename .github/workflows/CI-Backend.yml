@@ -11,7 +11,6 @@ on:
       - best-feature
     paths:
       - 'backend/**'
-      - 'docker-compose.test.yml'
       - '.github/workflows/CI-Backend.yml'
 
 #we are using the default directory for the frontend application, so we don't need to specify a working-directory in the steps.
@@ -57,12 +56,12 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: 'pip'
+          cache-dependency-path: requirements.txt
 
       - name: Install dependencies
         run: pip install -r requirements.txt
 
       - name: Start integration test database
-        working-directory: ${{ github.workspace }}
         run: docker compose -f docker-compose.test.yml up -d --wait
 
       - name: Migrate integration test database
@@ -92,7 +91,6 @@ jobs:
 
       - name: Stop integration test database
         if: always()
-        working-directory: ${{ github.workspace }}
         run: docker compose -f docker-compose.test.yml down -v
 
 #   ######################################
@@ -135,6 +133,7 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: 'pip'
+          cache-dependency-path: requirements.txt
 
       - name: Install dependencies
         run: pip install -r requirements.txt
