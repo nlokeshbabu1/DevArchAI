@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 import structlog
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
-from jose import JWTError, jwt
+import jwt
 from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -163,7 +163,7 @@ def decode_token(token: str | None) -> dict[str, Any] | None:
         if payload.get("jti") is None:
             logger.warning("Missing JWT JTI", payload_keys=list(payload.keys()))
         return payload
-    except JWTError:
+    except jwt.PyJWTError:
         return None
 
 
@@ -189,7 +189,7 @@ def decode_access_token_allow_expired(token: str | None) -> dict[str, Any] | Non
         if payload.get("type") != "access":
             return None
         return payload
-    except JWTError:
+    except jwt.PyJWTError:
         return None
 
 

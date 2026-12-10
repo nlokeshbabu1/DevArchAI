@@ -3,14 +3,40 @@ kube-score adapter — Kubernetes manifest scoring and analysis.
 """
 
 import json
+import logging
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
 
 from app.rule_engine.base import RuleFinding
-from app.scanners.adapters.base import BaseScannerAdapter
+from app.scanners.adapters.base import BaseScannerAdapter, ScannerOutputError
 from app.scanners.normalizer import detect_category, map_severity
+
+logger = logging.getLogger(__name__)
+
+
+def _parse_kube_score_entries(data: Any, scanner_id: str) -> list[dict[str, Any]]:
+    """Parse kube-score JSON root into a list of resource objects (strict)."""
+    if data is None:
+        raise ScannerOutputError(scanner_id, "kube-score JSON root was null")
+    if isinstance(data, (str, int, float, bool)):
+        raise ScannerOutputError(
+            scanner_id,
+            f"kube-score JSON root must be an object or array, got {type(data).__name__}",
+            output_type=type(data).__name__,
+        )
+    raw_list = data if isinstance(data, list) else [data]
+    entries: list[dict[str, Any]] = []
+    for entry_index, entry in enumerate(raw_list):
+        if not isinstance(entry, dict):
+            raise ScannerOutputError(
+                scanner_id,
+                f"kube-score resource at index {entry_index} must be an object, got {type(entry).__name__}",
+                output_type=type(entry).__name__ if entry is not None else "null",
+            )
+        entries.append(entry)
+    return entries
 
 
 class KubeScoreAdapter(BaseScannerAdapter):
@@ -51,35 +77,74 @@ class KubeScoreAdapter(BaseScannerAdapter):
                 )
                 output = result.stdout.strip()
                 if not output:
-                    continue
+                    raise ScannerOutputError(self.scanner_id, "kube-score returned empty JSON output")
+                try:
+                    data = json.loads(output)
+                except json.JSONDecodeError as exc:
+                    raise ScannerOutputError(self.scanner_id, f"kube-score returned malformed JSON: {exc}") from exc
+                entries = _parse_kube_score_entries(data, self.scanner_id)
 
-                data = json.loads(output)
-                entries = data if isinstance(data, list) else [data]
-
-                for entry in entries:
-                    checks = entry.get("checks", []) if isinstance(entry, dict) else entry.get("results", [])
-                    for check in checks:
-                        check_id = check.get("check", {}).get("name", "KUBE-UNKNOWN") if isinstance(check.get("check"), dict) else check.get("name", "KUBE-UNKNOWN")
-                        comment = check.get("comment", "")
-                        severity_str = check.get("grade") or check.get("severity", "warning")
-                        file_ref = check.get("file", {}).get("path", str(kf_rel)) if isinstance(check.get("file"), dict) else str(kf_rel)
-
-                        grade = check.get("grade", "")
-                        if grade in ("A+", "A", "A-", "B+"):
+                for entry_index, entry in enumerate(entries):
+                    checks = entry.get("checks", entry.get("results", []))
+                    if checks is None:
+                        checks = []
+                    if not isinstance(checks, list):
+                        raise ScannerOutputError(self.scanner_id, f"kube-score checks at index {entry_index} must be a list")
+                    for check_index, check in enumerate(checks):
+                        if not isinstance(check, dict):
+                            raise ScannerOutputError(
+                                self.scanner_id,
+                                f"kube-score check at {entry_index}:{check_index} must be an object, got {type(check).__name__}",
+                                output_type=type(check).__name__,
+                            )
+                        check_meta = check.get("check")
+                        if check_meta is None:
+                            check_meta = {}
+                        if not isinstance(check_meta, dict):
+                            raise ScannerOutputError(self.scanner_id, f"kube-score check metadata at {entry_index}:{check_index} must be an object")
+                        check_id = check_meta.get("id") or check_meta.get("name") or check.get("name") or "KUBE-UNKNOWN"
+                        if not isinstance(check_id, str):
+                            raise ScannerOutputError(self.scanner_id, f"kube-score check id at {entry_index}:{check_index} must be a string")
+                        grade = check.get("grade")
+                        if (isinstance(grade, str) and grade.upper() in {"A+", "A", "A-", "B+"}) or (
+                            isinstance(grade, (int, float)) and grade >= 8
+                        ):
                             continue
+                        comments = check.get("comments")
+                        if comments is None:
+                            comments = []
+                        if not isinstance(comments, list):
+                            raise ScannerOutputError(self.scanner_id, f"kube-score comments at {entry_index}:{check_index} must be a list or null")
+                        comment_parts: list[str] = []
+                        for comment_index, comment in enumerate(comments):
+                            if not isinstance(comment, dict):
+                                raise ScannerOutputError(self.scanner_id, f"kube-score comment at {entry_index}:{check_index}:{comment_index} must be an object")
+                            summary = comment.get("summary") or ""
+                            detail = comment.get("description") or ""
+                            text = ": ".join(part for part in (summary, detail) if part)
+                            if text and not isinstance(text, str):
+                                raise ScannerOutputError(self.scanner_id, f"kube-score comment text at {entry_index}:{check_index}:{comment_index} must be a string")
+                            if text:
+                                comment_parts.append(text)
+                        comment = "; ".join(comment_parts) or check_meta.get("comment") or check_id
+                        if not isinstance(comment, str):
+                            raise ScannerOutputError(self.scanner_id, f"kube-score comment at {entry_index}:{check_index} must be a string")
+                        severity_str = check.get("severity") or ("low" if isinstance(grade, (int, float)) and grade >= 5 else "high")
+                        file_meta = check.get("file")
+                        file_ref = file_meta.get("path", str(kf_rel)) if isinstance(file_meta, dict) else str(kf_rel)
 
                         findings.append(RuleFinding(
                             rule_id=f"kube-score/{check_id}",
                             rule_name=f"kube-score: {check_id}",
                             severity=map_severity(severity_str),
                             category=detect_category(comment, check_id),
-                            description=comment or check_id,
+                            description=comment,
                             recommendation=f"Review and fix Kubernetes manifest issue: {check_id}",
                             file_path=file_ref or str(kf_rel),
                             scanner_name=self.name,
                             scanner_rule_id=check_id,
                         ))
-            except (json.JSONDecodeError, subprocess.TimeoutExpired, FileNotFoundError):
-                continue
+            except (subprocess.TimeoutExpired, FileNotFoundError):
+                raise
 
         return findings

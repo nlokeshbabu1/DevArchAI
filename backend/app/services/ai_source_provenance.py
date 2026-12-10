@@ -48,7 +48,7 @@ DOCUMENTATION_STATUS_DISPLAY: dict[str, str] = {
     DOC_STATUS_RAG_USED: "Grounded in internal knowledge base",
     DOC_STATUS_MCP_USED: "Grounded in live documentation",
     DOC_STATUS_RAG_MCP_USED: "Grounded in internal knowledge base + live documentation",
-    DOC_STATUS_NO_RELEVANT_DOCUMENT: "No matching documentation found",
+    DOC_STATUS_NO_RELEVANT_DOCUMENT: "No verified documentation source is currently available for this finding.",
     DOC_STATUS_RETRIEVAL_UNAVAILABLE: "Documentation retrieval unavailable",
     DOC_STATUS_NOT_ATTEMPTED: "Static remediation guidance",
 }

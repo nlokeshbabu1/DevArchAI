@@ -3,12 +3,20 @@ import { render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import { DetectionCoverage } from '../scan-results/DetectionCoverage'
 
+global.ResizeObserver = class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 vi.mock('framer-motion', () => ({
   motion: {
     div: ({ children, ...props }: any) => <div {...props}>{children}</div>,
     span: ({ children, ...props }: any) => <span {...props}>{children}</span>,
+    button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
   },
   AnimatePresence: ({ children }: any) => <>{children}</>,
+  useReducedMotion: () => false,
 }))
 
 vi.mock('../../lib/utils', () => ({
@@ -20,7 +28,9 @@ vi.mock('lucide-react', () => Object.fromEntries(
   [
     'Shield', 'Cloud', 'Server', 'GanttChartSquare', 'Globe', 'Lock', 'Package2',
     'CheckCircle2', 'AlertCircle', 'HelpCircle', 'XCircle', 'Layers',
-    'ChevronDown', 'ChevronRight',
+    'ChevronDown', 'ChevronRight', 'Activity', 'Box', 'Code2', 'FileCode2',
+    'Layers3', 'LockKeyhole', 'CircleDot', 'TerminalSquare', 'Globe2',
+    'ShieldCheck',
   ].map(name => [
     name,
     (props: any) => <span data-testid={`icon-${name}`} {...props}>{name}</span>,
@@ -69,9 +79,9 @@ describe('DetectionCoverage aggregation', () => {
       />,
     )
 
-    const k8sCard = screen.getByText('Kubernetes').closest('div.rounded-xl')!
-    expect(k8sCard).toHaveTextContent('4 files')
-    expect(k8sCard).toHaveTextContent('22 findings')
+    const k8sCard = screen.getByRole('button', { name: 'Kubernetes technology details' })
+    expect(k8sCard).toHaveTextContent('4 associated files')
+    expect(k8sCard).toHaveTextContent(/22\s*unique findings/)
     expect(k8sCard).toHaveTextContent('2 high')
     expect(k8sCard).toHaveTextContent('1 medium')
     expect(k8sCard).toHaveTextContent('19 info')
@@ -86,12 +96,12 @@ describe('DetectionCoverage aggregation', () => {
       />,
     )
 
-    const k8sCard = screen.getByText('Kubernetes').closest('div.rounded-xl')!
+    const k8sCard = screen.getByRole('button', { name: 'Kubernetes technology details' })
     const badgeSum = ['2 high', '1 medium', '19 info']
       .map(t => parseInt(t, 10))
       .reduce((a, b) => a + b, 0)
     expect(badgeSum).toBe(22)
-    expect(k8sCard).toHaveTextContent('22 findings')
+    expect(k8sCard).toHaveTextContent(/22\s*unique findings/)
   })
 
   test('helm card with zero findings shows files and no false breakdown', () => {
@@ -103,10 +113,10 @@ describe('DetectionCoverage aggregation', () => {
       />,
     )
 
-    const helmCard = screen.getByText('Helm').closest('div.rounded-xl')!
-    expect(helmCard).toHaveTextContent('11 files')
+    const helmCard = screen.getByRole('button', { name: 'Helm technology details' })
+    expect(helmCard).toHaveTextContent('11 associated files')
     expect(helmCard).toHaveTextContent('No security issues')
-    expect(helmCard).not.toHaveTextContent('finding')
+    expect(helmCard).toHaveTextContent(/0\s*unique findings/)
   })
 
   test('falls back to client-side counting when backend details are missing', () => {
@@ -121,8 +131,8 @@ describe('DetectionCoverage aggregation', () => {
       />,
     )
 
-    const ghaCard = screen.getByText('GitHub Actions').closest('div.rounded-xl')!
-    expect(ghaCard).toHaveTextContent('2 findings')
+    const ghaCard = screen.getByRole('button', { name: 'GitHub Actions technology details' })
+    expect(ghaCard).toHaveTextContent(/2\s*unique findings/)
     expect(ghaCard).toHaveTextContent('1 high')
     expect(ghaCard).toHaveTextContent('1 info')
   })

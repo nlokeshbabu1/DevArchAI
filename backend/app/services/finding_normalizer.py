@@ -36,6 +36,7 @@ class RemediationStatus(str, Enum):
 
     FIX_AVAILABLE = "FIX_AVAILABLE"  # Validated/automated fix path exists
     AI_SUGGESTED = "AI_SUGGESTED"  # LLM or static guidance only
+    DEVARCHAI_GUIDANCE = "DEVARCHAI_GUIDANCE"  # DevArchAI knowledge/rule guidance
     MANUAL_REMEDIATION = "MANUAL_REMEDIATION"  # Human must apply change
     NOT_SUPPORTED = "NOT_SUPPORTED"  # No remediation path known
 
@@ -125,9 +126,11 @@ def compute_remediation_status(finding: RuleFinding) -> RemediationStatus:
         return RemediationStatus.AI_SUGGESTED
 
     if finding.fix_code or finding.fix_example or finding.recommendation:
+        if meta.get("detection_source") in {DetectionSource.RULE_ENGINE.value, DetectionSource.DEVARCHAI_SCANNER.value}:
+            return RemediationStatus.DEVARCHAI_GUIDANCE
         if getattr(finding, "fixed_version", None) or meta.get("upgrade_path"):
             return RemediationStatus.MANUAL_REMEDIATION
-        return RemediationStatus.AI_SUGGESTED
+        return RemediationStatus.MANUAL_REMEDIATION
 
     if finding.recommendation and len(finding.recommendation.strip()) > 20:
         return RemediationStatus.MANUAL_REMEDIATION
@@ -156,8 +159,17 @@ def normalize_finding(finding: RuleFinding, stats: NormalizationStats | None = N
     normalize_severity_for_finding(finding, stats=stats)
     meta = {**meta, **(finding.metadata or {})}
 
+    finding.metadata = meta
     meta["remediation_status"] = compute_remediation_status(finding).value
     meta.setdefault("provenance", "scanner_or_rule_engine")
+    meta.setdefault(
+        "explanation_source",
+        "ai_generated" if finding.ai_generated else "devarchai_knowledge",
+    )
+    meta.setdefault(
+        "remediation_source",
+        "ai_generated" if finding.ai_generated else "devarchai_knowledge",
+    )
     if finding.ai_generated:
         meta["ai_enriched"] = True
         meta["provenance"] = "ai_enriched_existing_finding"
@@ -182,7 +194,7 @@ def normalize_findings(findings: list[RuleFinding]) -> tuple[list[RuleFinding], 
 def processing_metadata_dict(finding: RuleFinding) -> dict[str, Any]:
     """Extract pipeline metadata for persistence/API (no scanner evidence)."""
     meta = finding.metadata or {}
-    return {
+    payload = {
         "detection_source": meta.get("detection_source"),
         "original_severity": meta.get("original_severity"),
         "severity_normalized_from": meta.get("severity_normalized_from"),
@@ -233,6 +245,10 @@ def enrich_finding_api_payload(finding: Any, base: dict[str, Any]) -> dict[str, 
     base["detection_source"] = meta.get("detection_source")
     base["original_severity"] = meta.get("original_severity") or base.get("severity")
     base["remediation_status"] = meta.get("remediation_status")
+    base["analysis_status"] = meta.get("analysis_status", "not_started")
+    base["explanation_source"] = meta.get("explanation_source")
+    base["remediation_source"] = meta.get("remediation_source")
+    base["documentation_source"] = meta.get("documentation_source")
     remediation = meta.get("remediation") if isinstance(meta.get("remediation"), dict) else {}
     if remediation:
         base["patch_status"] = remediation.get("patch_status")

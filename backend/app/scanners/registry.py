@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from app.scanners.models import ApplicabilityInfo, ScannerExecutionResult, ScannerStatus
+from app.scanners.adapters.base import ScannerOutputError
 from app.scanners.technology_detector import get_scanner_applicability
 
 logger = logging.getLogger(__name__)
@@ -142,12 +143,17 @@ class ScannerRegistry:
             except Exception as exc:
                 end = datetime.now(UTC)
                 logger.warning("Scanner %s failed: %s", sid, exc)
+                error_message = (
+                    f"invalid_scanner_output: {exc}"
+                    if isinstance(exc, ScannerOutputError)
+                    else str(exc)
+                )
                 results.append(self._build_result(
                     sid, adapter,
                     ScannerStatus.FAILED,
                     applicable=True,
                     start=start, end=end,
-                    error_message=str(exc),
+                    error_message=error_message,
                 ))
         return results
 
@@ -212,12 +218,17 @@ class ScannerRegistry:
             except Exception as exc:
                 end = datetime.now(UTC)
                 logger.warning("Scanner %s failed: %s", sid, exc)
+                error_message = (
+                    f"invalid_scanner_output: {exc}"
+                    if isinstance(exc, ScannerOutputError)
+                    else str(exc)
+                )
                 results.append(self._build_result(
                     sid, adapter,
                     ScannerStatus.FAILED,
                     applicable=True,
                     start=start, end=end,
-                    error_message=str(exc),
+                    error_message=error_message,
                 ))
 
         return results

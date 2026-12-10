@@ -46,7 +46,7 @@ describe('Login', () => {
     renderLogin()
 
     expect(screen.getByText('Welcome back')).toBeInTheDocument()
-    expect(screen.getByText('Sign in to continue securing your infrastructure')).toBeInTheDocument()
+    expect(screen.getByText('Continue securing your infrastructure')).toBeInTheDocument()
   })
 
   it('renders email input', () => {

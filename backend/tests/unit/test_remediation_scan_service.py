@@ -125,6 +125,34 @@ async def test_idempotency_skips_second_generation():
     assert block["patch_status"] == PatchGenerationStatus.VALIDATION_PASSED.value
 
 
+@pytest.mark.asyncio
+async def test_force_regeneration_does_not_reuse_rejected_patch():
+    finding = FakeFinding(
+        processing_metadata=json.dumps({
+            "remediation": {
+                "idempotency_key": remediation_idempotency_key(
+                    finding_id="f-1", commit_sha="abc123def", file_path="Dockerfile",
+                    rule_id="rule-1", line_number=10,
+                ),
+                "patch_status": PatchGenerationStatus.PATCH_REJECTED.value,
+                "skip_reason": "Diff context mismatch",
+            }
+        }),
+    )
+    diff = build_unified_diff("Dockerfile", GO, GO + "USER 65532\n")
+    with patch(
+        "app.services.remediation_scan_service.generate_unified_diff_patch",
+        new=AsyncMock(return_value={"status": "ready", "unified_diff": diff}),
+    ) as generate:
+        block = await generate_scan_time_patch_for_finding(
+            scan=FakeScan(), finding=finding, file_loader=FakeLoader(), force_regenerate=True,
+        )
+    generate.assert_awaited_once()
+    assert block["patch_status"] == PatchGenerationStatus.VALIDATION_PASSED.value
+    assert block["source_file_path"] == "Dockerfile"
+    assert block["source_revision"] == "abc123def"
+
+
 def test_patch_is_reusable_requires_matching_hash():
     rem = {
         "patch_status": "validation_passed",

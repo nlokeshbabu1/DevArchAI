@@ -50,6 +50,7 @@ export type DocumentationStatus =
   | 'not_attempted'
 
 export interface Finding {
+  finding_identity?: string
   id?: string
   message?: string
   rule_id: string
@@ -96,7 +97,11 @@ export interface Finding {
   evidence?: string
   detection_source?: 'rule_engine' | 'external_scanner' | 'devarchai_scanner'
   original_severity?: string
-  remediation_status?: 'FIX_AVAILABLE' | 'AI_SUGGESTED' | 'MANUAL_REMEDIATION' | 'NOT_SUPPORTED'
+  remediation_status?: 'FIX_AVAILABLE' | 'AI_SUGGESTED' | 'DEVARCHAI_GUIDANCE' | 'MANUAL_REMEDIATION' | 'NOT_SUPPORTED'
+  analysis_status?: 'completed' | 'provider_unavailable' | 'not_started' | 'not_supported'
+  explanation_source?: string
+  remediation_source?: string
+  documentation_source?: string
   patch_status?: string
   patch_explanation?: string
   patch_skip_reason?: string
@@ -356,6 +361,9 @@ export interface ScanProgressSnapshot {
   startedAt?: string
   completedAt?: string
   scanners: Record<string, ScannerStatus>
+  scannersTotal?: number
+  scanOutcome?: string | null
+  scanOutcomeMessage?: string | null
   liveFindings: LiveFinding[]
   aiProgress: AIGenerationProgress | null
   stageTransitions: StageTransition[]

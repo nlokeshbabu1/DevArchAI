@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import WebSocket
-from jose import jwt
+import jwt
 from pydantic import ValidationError
 from starlette.websockets import WebSocketState
 

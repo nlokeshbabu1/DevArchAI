@@ -18,6 +18,8 @@ from app.models.finding_ai_job import FindingAIJob
 from app.models.scan import Scan
 from app.models.user import User
 from app.services.ai_job_service import serialize_job, source_display, summarize_scan_ai
+from app.services.ai_recommendation_snippets import RepoFileSnippetLoader
+from app.services.remediation_scan_service import generate_scan_time_patch_for_finding, persist_remediation_on_finding
 from app.services.ai_source_provenance import (
     documentation_status_display,
     normalize_sources,
@@ -233,3 +235,43 @@ async def get_finding_recommendation(
         "sources": normalize_sources(job.sources) if job else [],
         "job": serialize_job(job) if job else None,
     }
+
+
+@findings_router.post("/{finding_id}/remediation/regenerate")
+async def regenerate_finding_remediation(
+    finding_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: User | None = Depends(get_optional_user),
+):
+    """Regenerate a rejected/stale patch against the scan revision's real file."""
+    finding_uuid = _parse_uuid(finding_id, "finding_id")
+    finding = (
+        await db.execute(select(Finding).where(Finding.id == finding_uuid).options(selectinload(Finding.scan)))
+    ).scalar_one_or_none()
+    if finding is None or finding.scan is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Finding not found")
+    await _verify_scan_access(db, finding.scan, current_user, request.headers.get("X-Session-Token"))
+
+    loader = RepoFileSnippetLoader(max_chars=48_000)
+    try:
+        remediation = await generate_scan_time_patch_for_finding(
+            scan=finding.scan,
+            finding=finding,
+            file_loader=loader,
+            job_id=None,
+            force_regenerate=True,
+        )
+        await persist_remediation_on_finding(db, finding, remediation)
+        await db.commit()
+        return {
+            "finding_id": str(finding.id),
+            "patch_status": remediation.get("patch_status"),
+            "unified_diff": remediation.get("unified_diff"),
+            "reason": remediation.get("reason") or remediation.get("skip_reason"),
+            "source_file_path": remediation.get("source_file_path"),
+            "source_revision": remediation.get("source_revision"),
+            "original_content_sha256": remediation.get("original_content_sha256"),
+        }
+    finally:
+        loader.cleanup()

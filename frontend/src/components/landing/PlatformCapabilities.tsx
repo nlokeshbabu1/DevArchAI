@@ -1,130 +1,84 @@
-import { motion, useReducedMotion } from 'framer-motion'
-import { Shield, Search, FileCode, Box, Hexagon, Layers, GitBranch, Brain, FileText, FileDown, FileSpreadsheet, BarChart3, Sparkles, Cloud, Lock } from 'lucide-react'
+import { motion } from 'framer-motion'
+import {
+  Box,
+  Brain,
+  Cloud,
+  FileCode,
+  GitBranch,
+  Hexagon,
+  Layers,
+  Lock,
+  Radar,
+  Shield,
+} from 'lucide-react'
 import { memo } from 'react'
 
 import { cn } from '../../lib/utils'
 
 interface Capability {
+  id: string
   title: string
   icon: React.ElementType
   description: string
-  severity: { label: string; count: number; color: string }[]
   accent: string
 }
 
 const capabilities: Capability[] = [
   {
-    title: 'Repository Scanning',
-    icon: Search,
-    description: 'Deep scan entire git repositories for security issues, secrets, and misconfigurations across all branches.',
-    severity: [{ label: 'Rules', count: 150, color: 'text-blue-400' }],
-    accent: 'border-blue-500/15 hover:border-blue-500/30',
-  },
-  {
-    title: 'Secret Detection',
-    icon: Lock,
-    description: 'Detect hardcoded secrets, API keys, tokens, and credentials before they leak to production.',
-    severity: [{ label: 'Secrets Found', count: 24, color: 'text-red-400' }],
-    accent: 'border-red-500/15 hover:border-red-500/30',
-  },
-  {
-    title: 'Dependency Scanning',
-    icon: FileCode,
-    description: 'Analyze package dependencies for known vulnerabilities and supply chain risks.',
-    severity: [{ label: 'Vulnerabilities', count: 12, color: 'text-orange-400' }],
-    accent: 'border-orange-500/15 hover:border-orange-500/30',
-  },
-  {
-    title: 'Docker Security',
-    icon: Box,
-    description: 'Scan Dockerfiles and images for root users, privileged mode, and insecure base images.',
-    severity: [
-      { label: 'Critical', count: 3, color: 'text-red-400' },
-      { label: 'High', count: 8, color: 'text-orange-400' },
-    ],
-    accent: 'border-cyan-500/15 hover:border-cyan-500/30',
-  },
-  {
-    title: 'Kubernetes Security',
-    icon: Hexagon,
-    description: 'Validate K8s manifests for security contexts, resource limits, network policies, and RBAC.',
-    severity: [
-      { label: 'Critical', count: 5, color: 'text-red-400' },
-      { label: 'High', count: 15, color: 'text-orange-400' },
-    ],
-    accent: 'border-purple-500/15 hover:border-purple-500/30',
-  },
-  {
-    title: 'Terraform Security',
+    id: 'iac',
+    title: 'Infrastructure as Code',
     icon: Layers,
-    description: 'Scan infrastructure as code for publicly exposed resources, missing encryption, and weak IAM policies.',
-    severity: [
-      { label: 'Critical', count: 7, color: 'text-red-400' },
-      { label: 'High', count: 12, color: 'text-orange-400' },
-    ],
-    accent: 'border-indigo-500/15 hover:border-indigo-500/30',
+    description: 'Terraform and related IaC checked with policy rules and Checkov-backed scanners in your repository.',
+    accent: 'border-indigo-500/20 hover:border-indigo-400/40 hover:shadow-[0_0_24px_-8px_rgba(99,102,241,0.35)]',
   },
   {
-    title: 'CI/CD Security',
+    id: 'kubernetes',
+    title: 'Kubernetes security',
+    icon: Hexagon,
+    description: 'Manifests and cluster-oriented configs evaluated against security baselines.',
+    accent: 'border-purple-500/20 hover:border-purple-400/40 hover:shadow-[0_0_24px_-8px_rgba(168,85,247,0.3)]',
+  },
+  {
+    id: 'docker',
+    title: 'Docker security',
+    icon: Box,
+    description: 'Dockerfiles and container-related files analyzed for common misconfigurations.',
+    accent: 'border-cyan-500/20 hover:border-cyan-400/40 hover:shadow-[0_0_24px_-8px_rgba(34,211,238,0.3)]',
+  },
+  {
+    id: 'cicd',
+    title: 'CI/CD security',
     icon: GitBranch,
-    description: 'Analyze pipeline configurations for insecure workflows, dangerous permissions, and missing checks.',
-    severity: [
-      { label: 'High', count: 6, color: 'text-orange-400' },
-      { label: 'Medium', count: 9, color: 'text-yellow-400' },
-    ],
-    accent: 'border-green-500/15 hover:border-green-500/30',
+    description: 'GitHub Actions, GitLab CI, and Jenkinsfile detection for unsafe pipeline patterns.',
+    accent: 'border-emerald-500/20 hover:border-emerald-400/40 hover:shadow-[0_0_24px_-8px_rgba(52,211,153,0.25)]',
   },
   {
-    title: 'AI Explanations',
-    icon: Brain,
-    description: 'Every finding includes an AI-generated explanation of the risk, impact, and root cause analysis.',
-    severity: [{ label: 'AI-Powered', count: 100, color: 'text-primary' }],
-    accent: 'border-primary/15 hover:border-primary/30',
+    id: 'deps',
+    title: 'Dependency analysis',
+    icon: FileCode,
+    description: 'Trivy scans surface known vulnerabilities and misconfigurations in dependencies and images.',
+    accent: 'border-orange-500/20 hover:border-orange-400/40 hover:shadow-[0_0_24px_-8px_rgba(251,146,60,0.25)]',
   },
   {
-    title: 'AI Fix Recommendations',
-    icon: Sparkles,
-    description: 'Get production-ready code fixes for every security issue, with copy-paste or auto-PR integration.',
-    severity: [{ label: 'Fixes Ready', count: 50, color: 'text-green-400' }],
-    accent: 'border-pink-500/15 hover:border-pink-500/30',
+    id: 'secrets',
+    title: 'Secret detection',
+    icon: Lock,
+    description: 'Gitleaks and policy rules flag hardcoded tokens and credentials before they reach production.',
+    accent: 'border-red-500/20 hover:border-red-400/40 hover:shadow-[0_0_24px_-8px_rgba(248,113,113,0.25)]',
   },
   {
-    title: 'Documentation Generation',
-    icon: FileText,
-    description: 'Auto-generate comprehensive security documentation with findings, risks, and remediation steps.',
-    severity: [{ label: 'Docs Auto', count: 1, color: 'text-blue-400' }],
-    accent: 'border-yellow-500/15 hover:border-yellow-500/30',
-  },
-  {
-    title: 'PDF Reports',
-    icon: FileDown,
-    description: 'Export professional PDF security reports with executive summaries and technical findings.',
-    severity: [{ label: 'Executive Ready', count: 1, color: 'text-green-400' }],
-    accent: 'border-teal-500/15 hover:border-teal-500/30',
-  },
-  {
-    title: 'Excel Reports',
-    icon: FileSpreadsheet,
-    description: 'Export findings to Excel for custom analysis, filtering, and integration with your workflows.',
-    severity: [{ label: 'Exportable', count: 1, color: 'text-green-400' }],
-    accent: 'border-emerald-500/15 hover:border-emerald-500/30',
-  },
-  {
-    title: 'Security Dashboard',
-    icon: BarChart3,
-    description: 'Central dashboard showing security scores, trends, severity distribution, and remediation progress.',
-    severity: [{ label: 'Real-time', count: 1, color: 'text-primary' }],
-    accent: 'border-sky-500/15 hover:border-sky-500/30',
-  },
-  {
-    title: 'Cloud Security',
+    id: 'cloud',
+    title: 'Cloud security',
     icon: Cloud,
-    description: 'AWS account integration for live cloud posture; Azure and GCP integrations are on the roadmap (Coming Soon in app).',
-    severity: [
-      { label: 'Critical', count: 4, color: 'text-red-400' },
-      { label: 'High', count: 11, color: 'text-orange-400' },
-    ],
-    accent: 'border-violet-500/15 hover:border-violet-500/30',
+    description: 'AWS account integration for live posture where enabled; additional providers are on the roadmap.',
+    accent: 'border-violet-500/20 hover:border-violet-400/40 hover:shadow-[0_0_24px_-8px_rgba(139,92,246,0.3)]',
+  },
+  {
+    id: 'ai',
+    title: 'AI-assisted findings analysis',
+    icon: Brain,
+    description: 'Eligible scanner findings receive RAG-backed explanations and remediation; informational items stay visible without LLM output.',
+    accent: 'border-primary/25 hover:border-primary/45 hover:shadow-[0_0_28px_-8px_rgba(124,92,255,0.4)]',
   },
 ]
 
@@ -138,73 +92,72 @@ const CapabilityCard = memo(function CapabilityCard({
   const Icon = cap.icon
 
   return (
-    <motion.div
+    <motion.article
       className={cn(
-        'group relative p-5 rounded-2xl border bg-card/30 backdrop-blur-sm',
-        'transition-all duration-300',
-        cap.accent
+        'group relative rounded-2xl border bg-white/[0.02] p-6 backdrop-blur-md',
+        'transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+        cap.accent,
       )}
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 18 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-40px' }}
-      transition={{ delay: index * 0.04, duration: 0.4, ease: [0.25, 0.1, 0.25, 1] }}
+      transition={{ delay: index * 0.05, duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      whileHover={{ y: -4 }}
     >
-      <div className="space-y-3">
-        <div className="p-2 rounded-lg bg-white/[0.04] border border-white/[0.06] w-fit">
-          <Icon className="h-4.5 w-4.5 text-foreground/80" />
+      <div
+        className="pointer-events-none absolute inset-0 rounded-2xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+        style={{
+          background: 'linear-gradient(135deg, rgba(255,255,255,0.04) 0%, transparent 50%)',
+        }}
+        aria-hidden
+      />
+      <div className="relative space-y-3">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.08] bg-cyan-500/[0.06]">
+          <Icon className="h-5 w-5 text-cyan-200/90" aria-hidden />
         </div>
-
-        <div>
-          <h3 className="text-sm font-semibold text-foreground mb-1">{cap.title}</h3>
-          <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">{cap.description}</p>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {cap.severity.map((sev) => (
-            <span
-              key={sev.label}
-              className={cn(
-                'px-1.5 py-0.5 rounded text-[10px] font-medium',
-                'bg-white/[0.03] border border-white/[0.06]',
-                sev.color
-              )}
-            >
-              {sev.count > 1 ? `${sev.count} ` : ''}{sev.label}
-            </span>
-          ))}
-        </div>
+        <h3 className="text-base font-semibold text-white">{cap.title}</h3>
+        <p className="text-sm leading-relaxed text-slate-400">{cap.description}</p>
       </div>
-    </motion.div>
+    </motion.article>
   )
 })
 
 export function PlatformCapabilities() {
   return (
-    <section className="py-20 lg:py-32">
-      <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-14 space-y-3">
+    <section className="relative py-20 lg:py-28">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-500/20 to-transparent"
+        aria-hidden
+      />
+      <div className="container relative mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto mb-14 max-w-3xl space-y-4 text-center">
           <motion.div
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/[0.06] border border-primary/20"
-            initial={{ opacity: 0, scale: 0.95 }}
+            className="inline-flex items-center gap-2 rounded-full border border-cyan-500/25 bg-cyan-500/[0.06] px-4 py-2"
+            initial={{ opacity: 0, scale: 0.96 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
           >
-            <Shield className="h-4 w-4 text-primary/80" />
-            <span className="text-sm font-medium text-primary/90">Complete Security Platform</span>
+            <Radar className="h-4 w-4 text-cyan-300" aria-hidden />
+            <span className="text-sm font-medium text-cyan-200/90">Product capabilities</span>
           </motion.div>
-          <h2 className="display-lg text-foreground">
-            Everything You Need to Secure DevOps
+          <h2 className="display-lg text-balance text-white">
+            One platform for DevSecOps depth
           </h2>
-          <p className="text-base text-muted-foreground max-w-2xl mx-auto">
-            From secrets detection to AI-powered fix recommendations, DevArchAI covers your entire security workflow
+          <p className="text-base leading-relaxed text-slate-400">
+            Scanners and integrations registered in DevArchAI today — no fabricated counts or unshipped features.
           </p>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 max-w-7xl mx-auto">
+        <div className="mx-auto grid max-w-6xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {capabilities.map((cap, index) => (
-            <CapabilityCard key={cap.title} cap={cap} index={index} />
+            <CapabilityCard key={cap.id} cap={cap} index={index} />
           ))}
         </div>
+
+        <p className="mx-auto mt-8 flex max-w-2xl items-center justify-center gap-2 text-center text-xs text-slate-500">
+          <Shield className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden />
+          Findings originate from registered scan engines; AI analysis applies to eligible items after the security phase completes.
+        </p>
       </div>
     </section>
   )

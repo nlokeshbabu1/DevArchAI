@@ -1,5 +1,5 @@
 import { motion } from "framer-motion"
-import { Shield, ShieldCheck, CheckCircle2, RotateCcw } from "lucide-react"
+import { ShieldCheck, CheckCircle2, RotateCcw } from "lucide-react"
 
 import { ScoreCircle, Button } from "../ui-animated"
 
@@ -7,12 +7,11 @@ interface EmptyStateProps {
   score: number
   repoName: string
   filesAnalyzed: number
-  coveragePercent?: number
   rulesExecuted?: number
   onRescan?: () => void
 }
 
-export function EmptyState({ score, repoName, filesAnalyzed, coveragePercent = 100, rulesExecuted = 0, onRescan }: EmptyStateProps) {
+export function EmptyState({ score, repoName, filesAnalyzed, rulesExecuted = 0, onRescan }: EmptyStateProps) {
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
@@ -68,15 +67,11 @@ export function EmptyState({ score, repoName, filesAnalyzed, coveragePercent = 1
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.6 }}
-          className="grid grid-cols-3 gap-4 mb-8"
+          className="grid grid-cols-2 gap-4 mb-8"
         >
           <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-center">
             <div className="text-2xl font-bold text-emerald-300">{score}%</div>
             <div className="text-[10px] text-emerald-400/60 mt-1">Security Score</div>
-          </div>
-          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-center">
-            <div className="text-2xl font-bold text-emerald-300">{coveragePercent}%</div>
-            <div className="text-[10px] text-emerald-400/60 mt-1">Coverage</div>
           </div>
           <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-center">
             <div className="text-2xl font-bold text-emerald-300">{rulesExecuted}</div>

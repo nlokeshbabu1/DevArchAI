@@ -77,6 +77,17 @@
     @apply border-border;
   }
 
+  body.auth-route-active {
+    background: #050a14 !important;
+  }
+
+  @media (min-width: 1024px) {
+    body.auth-route-active {
+      height: 100svh;
+      overflow: hidden;
+    }
+  }
+
   body {
     @apply bg-background text-foreground;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -428,6 +439,401 @@
   }
 
   /* ─── Auth Page Components ────────────────────────────────── */
+
+  .auth-page-root {
+    background: #050a14;
+    overflow-x: clip;
+    min-height: 100svh;
+  }
+
+  @media (min-width: 1024px) {
+    .auth-page-root {
+      height: 100svh;
+      max-height: 100svh;
+      overflow: hidden;
+    }
+  }
+
+  .auth-page-grid {
+    display: flex;
+    min-height: 100svh;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  @media (min-width: 1024px) {
+    .auth-page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+      height: 100%;
+      min-height: 0;
+      align-items: stretch;
+    }
+  }
+
+  .auth-brand-aside {
+    position: relative;
+    padding: 1.75rem 2rem;
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  @media (min-width: 1280px) {
+    .auth-brand-aside {
+      padding: 2rem 2.5rem;
+    }
+  }
+
+  .auth-brand-aside-glow {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 55% 45% at 20% 20%, rgba(34, 211, 238, 0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 80% 75%, rgba(99, 102, 241, 0.06) 0%, transparent 58%);
+    opacity: 0.9;
+  }
+
+  .auth-brand-highlight {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
+
+  .auth-form-main {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  @media (min-width: 1024px) {
+    .auth-form-main {
+      height: 100%;
+      overflow: hidden;
+    }
+  }
+
+  .auth-form-stage {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    width: 100%;
+    padding: 0.75rem 0.85rem 1.5rem;
+  }
+
+  @media (min-width: 640px) {
+    .auth-form-stage {
+      padding-left: 1.25rem;
+      padding-right: 1.25rem;
+    }
+  }
+
+  .auth-form-stage--fit {
+    flex: 1;
+    min-height: 0;
+    align-items: center;
+    padding-top: 0.5rem;
+    padding-bottom: 0.75rem;
+  }
+
+  @media (max-width: 1023px) {
+    .auth-form-stage--fit {
+      align-items: flex-start;
+      padding-top: 0.75rem;
+      padding-bottom: 2rem;
+    }
+
+    .auth-page-root {
+      overflow-y: auto;
+    }
+  }
+
+  .auth-glass-frame--login {
+    background: linear-gradient(140deg, rgba(34, 211, 238, 0.45), rgba(59, 130, 246, 0.2) 55%, rgba(148, 163, 184, 0.1));
+    box-shadow: 0 0 40px rgba(34, 211, 238, 0.14), 0 20px 48px rgba(0, 0, 0, 0.45);
+  }
+
+  .auth-glass-frame--register {
+    background: linear-gradient(140deg, rgba(129, 140, 248, 0.42), rgba(59, 130, 246, 0.18) 50%, rgba(56, 189, 248, 0.12));
+    box-shadow: 0 0 42px rgba(129, 140, 248, 0.16), 0 20px 48px rgba(0, 0, 0, 0.45);
+  }
+
+  .auth-form-card-compact {
+    padding: 1rem 1.1rem !important;
+  }
+
+  @media (min-width: 640px) {
+    .auth-form-card-compact {
+      padding: 1.1rem 1.25rem !important;
+    }
+  }
+
+  .auth-page-root .auth-input,
+  .auth-page-root .auth-oauth-btn,
+  .auth-page-root .auth-submit-btn {
+    height: 42px;
+    min-height: 42px;
+  }
+
+  .auth-page-root .auth-input {
+    font-size: 13px;
+  }
+
+  .auth-page-root .auth-oauth-btn {
+    font-size: 12px;
+  }
+
+  .auth-page-root .auth-submit-btn {
+    height: 44px;
+    font-size: 13px;
+  }
+
+  .auth-field-gap {
+    gap: 0.55rem;
+  }
+
+  .auth-section-gap {
+    gap: 0.65rem;
+  }
+
+  .auth-divider-compact {
+    margin: 0.15rem 0;
+  }
+
+  .auth-ambient-background {
+    overflow: hidden;
+  }
+
+  .auth-ambient-base {
+    background:
+      radial-gradient(ellipse 90% 70% at 50% 0%, rgba(12, 28, 52, 0.45) 0%, transparent 55%),
+      linear-gradient(168deg, #060b16 0%, #0a1020 48%, #070d1a 100%);
+  }
+
+  .auth-ambient-field {
+    background:
+      radial-gradient(ellipse 58% 48% at 14% 42%, rgba(34, 211, 238, 0.06) 0%, transparent 58%),
+      radial-gradient(ellipse 52% 44% at 86% 34%, rgba(59, 130, 246, 0.055) 0%, transparent 56%);
+    transition: opacity 0.4s ease;
+  }
+
+  .auth-ambient-accent-login {
+    background:
+      radial-gradient(ellipse 58% 48% at 14% 42%, rgba(34, 211, 238, 0.075) 0%, transparent 58%),
+      radial-gradient(ellipse 52% 44% at 86% 34%, rgba(59, 130, 246, 0.06) 0%, transparent 56%),
+      radial-gradient(ellipse 42% 36% at 48% 68%, rgba(56, 189, 248, 0.04) 0%, transparent 62%);
+  }
+
+  .auth-ambient-accent-register {
+    background:
+      radial-gradient(ellipse 58% 48% at 18% 38%, rgba(99, 102, 241, 0.08) 0%, transparent 58%),
+      radial-gradient(ellipse 52% 44% at 82% 36%, rgba(59, 130, 246, 0.06) 0%, transparent 56%),
+      radial-gradient(ellipse 42% 36% at 52% 70%, rgba(167, 139, 250, 0.045) 0%, transparent 62%);
+  }
+
+  .auth-ambient-orbs {
+    --orb-a: rgba(34, 211, 238, 0.12);
+    --orb-b: rgba(59, 130, 246, 0.1);
+    background:
+      radial-gradient(circle at 18% 28%, var(--orb-a) 0%, transparent 42%),
+      radial-gradient(circle at 78% 22%, var(--orb-b) 0%, transparent 40%),
+      radial-gradient(circle at 55% 78%, rgba(99, 102, 241, 0.08) 0%, transparent 38%);
+    filter: blur(52px);
+    opacity: 0.85;
+    will-change: transform, opacity;
+  }
+
+  .auth-ambient-orbs--login {
+    --orb-a: rgba(34, 211, 238, 0.11);
+    --orb-b: rgba(56, 189, 248, 0.09);
+  }
+
+  .auth-ambient-orbs--register {
+    --orb-a: rgba(129, 140, 248, 0.11);
+    --orb-b: rgba(59, 130, 246, 0.09);
+  }
+
+  @keyframes auth-ambient-drift {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.82; }
+    50% { transform: translate3d(2%, -1.5%, 0) scale(1.04); opacity: 0.95; }
+  }
+
+  @keyframes auth-beam-drift {
+    0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.65; }
+    50% { transform: translate3d(3%, 2%, 0); opacity: 0.82; }
+  }
+
+  .auth-ambient-orbs-animate {
+    animation: auth-ambient-drift 28s ease-in-out infinite;
+  }
+
+  .auth-ambient-drift-slow {
+    animation: auth-beam-drift 32s ease-in-out infinite;
+  }
+
+  .auth-ambient-drift-slow-b {
+    animation: auth-beam-drift 38s ease-in-out infinite reverse;
+  }
+
+  .auth-ambient-beam-left {
+    background: linear-gradient(115deg, rgba(34, 211, 238, 0.08) 0%, transparent 48%);
+    filter: blur(42px);
+    mix-blend-mode: soft-light;
+    opacity: 0.7;
+  }
+
+  .auth-ambient-beam-right {
+    background: linear-gradient(245deg, rgba(96, 165, 250, 0.07) 0%, transparent 50%);
+    filter: blur(46px);
+    mix-blend-mode: soft-light;
+    opacity: 0.65;
+  }
+
+  .auth-ambient-vignette {
+    background: radial-gradient(ellipse 88% 78% at 50% 50%, transparent 35%, rgba(2, 4, 12, 0.35) 100%);
+  }
+
+  .auth-particle-canvas {
+    mix-blend-mode: soft-light;
+  }
+
+  .auth-brand-panel {
+    background: rgba(8, 12, 24, 0.5);
+    backdrop-filter: blur(10px);
+  }
+
+  .auth-brand-panel--login {
+    box-shadow: inset -1px 0 0 rgba(34, 211, 238, 0.12);
+  }
+
+  .auth-brand-panel--register {
+    box-shadow: inset -1px 0 0 rgba(129, 140, 248, 0.14);
+  }
+
+  .auth-form-card {
+    position: relative;
+    isolation: isolate;
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    background:
+      linear-gradient(168deg, rgba(14, 22, 42, 0.94) 0%, rgba(9, 14, 30, 0.9) 100%);
+    padding: 1.75rem 1.5rem;
+    backdrop-filter: blur(20px) saturate(1.2);
+    transition: box-shadow 0.3s ease, border-color 0.3s ease, transform 0.25s ease;
+  }
+
+  .auth-form-card::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    z-index: -2;
+    border-radius: inherit;
+    opacity: 0.8;
+    animation: auth-card-glow 8s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  .auth-form-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      145deg,
+      rgba(56, 189, 248, 0.42) 0%,
+      rgba(148, 163, 184, 0.12) 35%,
+      rgba(59, 130, 246, 0.08) 55%,
+      rgba(129, 140, 248, 0.28) 100%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0.75;
+    transition: opacity 0.25s ease;
+  }
+
+  .auth-form-card:hover::after,
+  .auth-form-card:focus-within::after {
+    opacity: 0.95;
+  }
+
+  .auth-form-card--login {
+    box-shadow:
+      0 0 0 1px rgba(34, 211, 238, 0.1),
+      0 28px 72px rgba(0, 0, 0, 0.5),
+      0 0 56px -14px rgba(34, 211, 238, 0.26);
+  }
+
+  .auth-form-card--login::before {
+    background: radial-gradient(ellipse 95% 70% at 50% 0%, rgba(34, 211, 238, 0.16), transparent 70%);
+  }
+
+  .auth-form-card--register {
+    box-shadow:
+      0 0 0 1px rgba(129, 140, 248, 0.12),
+      0 28px 72px rgba(0, 0, 0, 0.5),
+      0 0 60px -12px rgba(99, 102, 241, 0.28);
+  }
+
+  .auth-form-card--register::before {
+    background: radial-gradient(ellipse 95% 70% at 50% 0%, rgba(129, 140, 248, 0.18), transparent 70%);
+  }
+
+  @keyframes auth-card-glow {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 0.72; }
+  }
+
+  .auth-form-card::before {
+    animation: none;
+  }
+
+  @media (min-width: 640px) {
+    .auth-form-card {
+      padding: 2rem 1.75rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .auth-ambient-orbs-animate,
+    .auth-ambient-drift-slow,
+    .auth-ambient-drift-slow-b,
+    .auth-form-card::before {
+      animation: none !important;
+    }
+  }
+
+  .auth-divider-label {
+    background: rgba(10, 14, 28, 0.92);
+  }
+
+  .auth-form-badge {
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 0.25rem 0.65rem;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .auth-form-badge--login {
+    color: rgb(165, 243, 252);
+    background: rgba(34, 211, 238, 0.08);
+    box-shadow: 0 0 20px rgba(34, 211, 238, 0.15);
+  }
+
+  .auth-form-badge--register {
+    color: rgb(196, 181, 253);
+    background: rgba(129, 140, 248, 0.1);
+    box-shadow: 0 0 20px rgba(129, 140, 248, 0.18);
+  }
 
   /* Auth input fields */
   .auth-input {
@@ -1004,6 +1410,119 @@
   .animate-aurora-a { animation: aurora-a 22s ease-in-out infinite; }
   .animate-aurora-b { animation: aurora-b 28s ease-in-out infinite; }
   .animate-aurora-c { animation: aurora-c 24s ease-in-out infinite; }
+
+  /* ─── Landing cinematic background ───────────────────── */
+  .landing-bg-base {
+    background:
+      radial-gradient(ellipse 95% 80% at 50% 0%, rgba(12, 32, 58, 0.55) 0%, transparent 55%),
+      radial-gradient(ellipse 100% 90% at 50% 100%, rgba(4, 8, 20, 0.9) 0%, transparent 45%),
+      linear-gradient(165deg, #070d1c 0%, #0a1228 42%, #050a14 100%);
+  }
+
+  .landing-ambient-field {
+    background:
+      radial-gradient(ellipse 68% 56% at 10% 38%, rgba(34, 211, 238, 0.085) 0%, transparent 58%),
+      radial-gradient(ellipse 62% 50% at 90% 30%, rgba(59, 130, 246, 0.075) 0%, transparent 56%),
+      radial-gradient(ellipse 42% 36% at 68% 46%, rgba(56, 189, 248, 0.045) 0%, transparent 62%);
+    opacity: 1;
+  }
+
+  .landing-ambient-beam-left {
+    background: linear-gradient(
+      118deg,
+      rgba(34, 211, 238, 0.1) 0%,
+      rgba(34, 211, 238, 0.035) 28%,
+      transparent 52%
+    );
+    filter: blur(40px);
+    mix-blend-mode: soft-light;
+    opacity: 0.75;
+  }
+
+  .landing-ambient-beam-right {
+    background: linear-gradient(
+      242deg,
+      rgba(96, 165, 250, 0.09) 0%,
+      rgba(59, 130, 246, 0.04) 30%,
+      transparent 54%
+    );
+    filter: blur(48px);
+    mix-blend-mode: soft-light;
+    opacity: 0.72;
+  }
+
+  .landing-ambient-hero-glow {
+    background: radial-gradient(
+      ellipse 44% 38% at 72% 38%,
+      rgba(56, 189, 248, 0.09) 0%,
+      rgba(37, 99, 235, 0.045) 38%,
+      transparent 68%
+    );
+    filter: blur(28px);
+    mix-blend-mode: soft-light;
+  }
+
+  @keyframes landing-ambient-drift-a {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.85; }
+    50% { transform: translate3d(4%, 3%, 0) scale(1.06); opacity: 1; }
+  }
+
+  @keyframes landing-ambient-drift-b {
+    0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.78; }
+    50% { transform: translate3d(-5%, 2%, 0) scale(1.05); opacity: 0.95; }
+  }
+
+  @keyframes landing-ambient-drift-c {
+    0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.9; }
+    50% { transform: translate3d(-2%, -3%, 0); opacity: 1; }
+  }
+
+  .landing-ambient-drift-a {
+    animation: landing-ambient-drift-a 26s ease-in-out infinite;
+  }
+
+  .landing-ambient-drift-b {
+    animation: landing-ambient-drift-b 32s ease-in-out infinite;
+  }
+
+  .landing-ambient-drift-c {
+    animation: landing-ambient-drift-c 20s ease-in-out infinite;
+  }
+
+  .landing-ambient-static {
+    animation: none !important;
+  }
+
+  .landing-bg-vignette {
+    background: radial-gradient(
+      ellipse 85% 75% at 50% 48%,
+      transparent 0%,
+      rgba(2, 4, 12, 0.22) 72%,
+      rgba(2, 4, 12, 0.38) 100%
+    );
+    pointer-events: none;
+  }
+
+  .landing-particle-canvas {
+    z-index: 2;
+    mix-blend-mode: soft-light;
+    opacity: 0.92;
+  }
+
+  .landing-network-fallback {
+    background:
+      radial-gradient(ellipse 58% 48% at 22% 30%, rgba(56, 189, 248, 0.12), transparent 58%),
+      radial-gradient(ellipse 54% 46% at 78% 36%, rgba(59, 130, 246, 0.1), transparent 56%),
+      radial-gradient(ellipse 70% 55% at 50% 70%, rgba(14, 116, 178, 0.08), transparent 65%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .landing-ambient-drift-a,
+    .landing-ambient-drift-b,
+    .landing-ambient-drift-c {
+      animation: none !important;
+    }
+  }
 
   /* ─── Floating particles ──────────────────────────────── */
   @keyframes particle-rise {

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Mail, Lock, User, Eye, EyeOff, Check, CheckCircle, Github, Loader2,
+  Mail, Lock, User, Eye, EyeOff, CheckCircle, Github, Loader2,
   AlertCircle, ArrowRight, Globe
 } from 'lucide-react'
 import { useState } from 'react'
@@ -47,7 +47,6 @@ export function Register() {
   }
 
   const passwordStrength = getPasswordStrength(formData.password)
-  const strengthLabels = ['Weak', 'Fair', 'Good', 'Strong', 'Very Strong', 'Excellent']
   const strengthColors = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-lime-500', 'bg-green-500', 'bg-emerald-500']
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -136,12 +135,11 @@ export function Register() {
   }
 
   return (
-    <AuthLayout>
-      <div className="space-y-5">
-        {/* Header */}
+    <AuthLayout variant="register">
+      <div className="flex flex-col auth-section-gap">
         <div className="text-center lg:text-left">
-          <h1 className="text-2xl sm:text-[1.75rem] font-bold text-white tracking-tight">Create an account</h1>
-          <p className="text-sm text-slate-400 mt-1.5">Start scanning your DevOps infrastructure</p>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Create your account</h1>
+          <p className="mt-0.5 text-xs text-slate-400">Connect a repo and run your first scan</p>
         </div>
 
         {/* Error */}
@@ -161,8 +159,7 @@ export function Register() {
           )}
         </AnimatePresence>
 
-        {/* OAuth */}
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button
             type="button"
             onClick={handleGithubLogin}
@@ -170,8 +167,8 @@ export function Register() {
             className="auth-oauth-btn group"
             aria-label="Sign up with GitHub"
           >
-            <Github className="h-4 w-4 text-slate-400 group-hover:text-white transition-colors" />
-            <span>Sign up with GitHub</span>
+            <Github className="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-white" />
+            <span>GitHub</span>
           </button>
           <button
             type="button"
@@ -180,34 +177,32 @@ export function Register() {
             className="auth-oauth-btn group"
             aria-label="Sign up with GitLab"
           >
-            <svg className="h-4 w-4 text-slate-400 group-hover:text-orange-400 transition-colors" viewBox="0 0 24 24" fill="currentColor">
+            <svg className="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-orange-400" viewBox="0 0 24 24" fill="currentColor">
               <path d="M22.65 14.39L12 22.13 1.35 14.39a.84.84 0 01-.3-.94l1.22-3.78 2.44-7.51A.42.42 0 014.82 2a.43.43 0 01.58 0 .42.42 0 01.11.18l2.44 7.49h8.1l2.44-7.51A.42.42 0 0118.6 2a.43.43 0 01.58 0 .42.42 0 01.11.18l2.44 7.51L23 13.45a.84.84 0 01-.35.94z"/>
             </svg>
-            <span>Sign up with GitLab</span>
+            <span>GitLab</span>
           </button>
         </div>
 
-        {/* Divider */}
-        <div className="relative">
+        <div className="auth-divider-compact relative">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-white/[0.06]" />
           </div>
           <div className="relative flex justify-center">
-            <span className="px-3 text-[11px] font-medium text-slate-500 uppercase tracking-wider bg-[#0B1020]">
+            <span className="auth-divider-label px-3 text-[11px] font-medium uppercase tracking-wider text-slate-500">
               or continue with email
             </span>
           </div>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-3.5" noValidate>
-          {/* Email */}
+        <form onSubmit={handleSubmit} className="flex flex-col auth-field-gap" noValidate>
           <div className={shakeField === 'email' ? 'auth-shake' : ''}>
-            <label htmlFor="reg-email" className="block text-[13px] font-medium text-slate-300 mb-1.5">
+            <label htmlFor="reg-email" className="mb-1 block text-xs font-medium text-slate-300">
               Email address
             </label>
             <div className="relative">
-              <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
               <input
                 id="reg-email"
                 type="email"
@@ -220,47 +215,47 @@ export function Register() {
             </div>
           </div>
 
-          {/* Username */}
-          <div className={shakeField === 'username' ? 'auth-shake' : ''}>
-            <label htmlFor="reg-username" className="block text-[13px] font-medium text-slate-300 mb-1.5">
-              Username
-            </label>
-            <div className="relative">
-              <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-              <input
-                id="reg-username"
-                type="text"
-                placeholder="johndoe"
-                value={formData.username}
-                onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                className="auth-input pl-10"
-                required
-                minLength={3}
-              />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className={shakeField === 'username' ? 'auth-shake' : ''}>
+              <label htmlFor="reg-username" className="mb-1 block text-xs font-medium text-slate-300">
+                Username
+              </label>
+              <div className="relative">
+                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <input
+                  id="reg-username"
+                  type="text"
+                  placeholder="johndoe"
+                  value={formData.username}
+                  onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                  className="auth-input pl-10"
+                  required
+                  minLength={3}
+                />
+              </div>
             </div>
-          </div>
 
-          {/* Organization */}
-          <div>
-            <label htmlFor="reg-org" className="block text-[13px] font-medium text-slate-300 mb-1.5">
-              Organization <span className="text-slate-500 font-normal">(optional)</span>
-            </label>
-            <div className="relative">
-              <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-              <input
-                id="reg-org"
-                type="text"
-                placeholder="Acme Inc"
-                value={formData.organization_name}
-                onChange={(e) => setFormData({ ...formData, organization_name: e.target.value })}
-                className="auth-input pl-10"
-              />
+            <div>
+              <label htmlFor="reg-org" className="mb-1 block text-xs font-medium text-slate-300">
+                Organization <span className="font-normal text-slate-500">(optional)</span>
+              </label>
+              <div className="relative">
+                <Globe className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <input
+                  id="reg-org"
+                  type="text"
+                  placeholder="Acme Inc"
+                  value={formData.organization_name}
+                  onChange={(e) => setFormData({ ...formData, organization_name: e.target.value })}
+                  className="auth-input pl-10"
+                />
+              </div>
             </div>
           </div>
 
           {/* Country */}
           <div>
-            <label htmlFor="reg-country" className="block text-[13px] font-medium text-slate-300 mb-1.5">
+            <label htmlFor="reg-country" className="mb-1 block text-xs font-medium text-slate-300">
               Country
             </label>
             <div className="relative">
@@ -290,103 +285,80 @@ export function Register() {
             </div>
           </div>
 
-          {/* Password */}
-          <div className={shakeField === 'password' ? 'auth-shake' : ''}>
-            <label htmlFor="reg-password" className="block text-[13px] font-medium text-slate-300 mb-1.5">
-              Password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-              <input
-                id="reg-password"
-                type={showPassword ? 'text' : 'password'}
-                placeholder="Min 8 characters"
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                className="auth-input pl-10 pr-10"
-                required
-                minLength={8}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors p-1"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                tabIndex={-1}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-            {/* Strength indicator */}
-            {formData.password && (
-              <div className="mt-2 space-y-1">
-                <div className="flex gap-1">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className={shakeField === 'password' ? 'auth-shake' : ''}>
+              <label htmlFor="reg-password" className="mb-1 block text-xs font-medium text-slate-300">
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                <input
+                  id="reg-password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Min 8 characters"
+                  value={formData.password}
+                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                  className="auth-input pl-9 pr-9"
+                  required
+                  minLength={8}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-300"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+              {formData.password ? (
+                <div className="mt-1 flex gap-0.5" aria-hidden>
                   {[0, 1, 2, 3, 4, 5].map((level) => (
                     <div
                       key={level}
-                      className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-                        level < passwordStrength
-                          ? strengthColors[passwordStrength - 1]
-                          : 'bg-white/[0.06]'
+                      className={`h-0.5 flex-1 rounded-full ${
+                        level < passwordStrength ? strengthColors[passwordStrength - 1] : 'bg-white/[0.06]'
                       }`}
                     />
                   ))}
                 </div>
-                <p className="text-[11px] text-slate-500">
-                  {strengthLabels[passwordStrength - 1] || 'Too short'}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Confirm Password */}
-          <div className={shakeField === 'confirmPassword' ? 'auth-shake' : ''}>
-            <label htmlFor="reg-confirm" className="block text-[13px] font-medium text-slate-300 mb-1.5">
-              Confirm password
-            </label>
-            <div className="relative">
-              <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 pointer-events-none" />
-              <input
-                id="reg-confirm"
-                type={showConfirmPassword ? 'text' : 'password'}
-                placeholder="Re-enter password"
-                value={formData.confirmPassword}
-                onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                className={`auth-input pl-10 pr-10 ${
-                  formData.confirmPassword && formData.password !== formData.confirmPassword
-                    ? 'auth-input-error'
-                    : ''
-                }`}
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors p-1"
-                aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
-                tabIndex={-1}
-              >
-                {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+              ) : null}
             </div>
-            <AnimatePresence>
-              {formData.confirmPassword && formData.password !== formData.confirmPassword && (
-                <motion.p
-                  initial={{ opacity: 0, y: -4, height: 0 }}
-                  animate={{ opacity: 1, y: 0, height: 'auto' }}
-                  exit={{ opacity: 0, y: -4, height: 0 }}
-                  className="text-[12px] text-red-400 mt-1.5 flex items-center gap-1"
-                  role="alert"
+
+            <div className={shakeField === 'confirmPassword' ? 'auth-shake' : ''}>
+              <label htmlFor="reg-confirm" className="mb-1 block text-xs font-medium text-slate-300">
+                Confirm password
+              </label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                <input
+                  id="reg-confirm"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  placeholder="Re-enter"
+                  value={formData.confirmPassword}
+                  onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                  className={`auth-input pl-9 pr-9 ${
+                    formData.confirmPassword && formData.password !== formData.confirmPassword
+                      ? 'auth-input-error'
+                      : ''
+                  }`}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-300"
+                  aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                  tabIndex={-1}
                 >
-                  <AlertCircle className="h-3 w-3" />
-                  Passwords do not match
-                </motion.p>
-              )}
-            </AnimatePresence>
+                  {showConfirmPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+            </div>
           </div>
 
-          {/* Terms checkbox */}
-          <label className="flex items-start gap-2.5 cursor-pointer group">
+          <label className="group flex cursor-pointer items-start gap-2">
             <div className="relative mt-0.5">
               <input
                 type="checkbox"
@@ -397,32 +369,23 @@ export function Register() {
               <div className="auth-checkbox" />
               <CheckCircle className="auth-checkbox-check" />
             </div>
-            <span className="text-[13px] text-slate-400 group-hover:text-slate-300 transition-colors leading-snug">
+            <span className="text-[11px] leading-snug text-slate-400 group-hover:text-slate-300">
               I agree to the{' '}
-              <Link to="/docs/getting-started" className="text-primary hover:text-primary/80 transition-colors font-medium">acceptable use terms</Link>
-              {' '}for DevArchAI security scanning.
+              <Link to="/docs/getting-started" className="font-medium text-primary hover:text-primary/80">
+                acceptable use terms
+              </Link>
             </span>
           </label>
 
-          {/* Submit */}
-          <button
-            type="submit"
-            className="auth-submit-btn"
-            disabled={isLoading}
-          >
-            {isLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <ArrowRight className="h-4 w-4" />
-            )}
+          <button type="submit" className="auth-submit-btn" disabled={isLoading}>
+            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
             <span>{isLoading ? 'Creating account...' : 'Create account'}</span>
           </button>
         </form>
 
-        {/* Sign in link */}
-        <p className="text-center text-[13px] text-slate-400">
+        <p className="text-center text-[11px] text-slate-400">
           Already have an account?{' '}
-          <Link to="/login" className="text-primary hover:text-primary/80 font-semibold transition-colors">
+          <Link to="/login" className="font-semibold text-primary hover:text-primary/80">
             Sign in
           </Link>
         </p>

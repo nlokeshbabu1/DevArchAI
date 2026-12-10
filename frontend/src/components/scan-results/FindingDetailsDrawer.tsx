@@ -9,6 +9,7 @@ import {
 } from "lucide-react"
 import { useState } from "react"
 
+import { formatRuleIdentifier, resolveRuleDocumentationUrl } from "../../lib/rule-documentation"
 import { cn, getSeverityColor, sanitizePath, copyToClipboard, parseScannerSources } from "../../lib/utils"
 import { Finding } from "../../types"
 import { DiffViewer } from "../DiffViewer"
@@ -25,6 +26,7 @@ interface FindingDetailsDrawerProps {
   onCopyFix: (code: string) => void
   onDownloadPatch: (finding: Finding) => void
   onCreatePR: (finding: Finding) => void
+  onRegeneratePatch?: (findingId: string) => void
 }
 
 interface PRConfirmation {
@@ -33,31 +35,8 @@ interface PRConfirmation {
   scoreImprovement: number
 }
 
-const estimateFixTime = (finding: Finding): string => {
-  if (finding.estimated_fix_time) {return finding.estimated_fix_time}
-  if (finding.fix_code) {return "~5 min"}
-  const map: Record<string, string> = {
-    critical: "~45 min",
-    high: "~25 min",
-    medium: "~10 min",
-    low: "~5 min",
-    info: "~5 min",
-  }
-  return map[finding.severity] || "~15 min"
-}
-
-const computeRiskReduction = (finding: Finding): number => {
-  if (finding.risk_reduction_score != null) {return finding.risk_reduction_score}
-  const map: Record<string, number> = { critical: 90, high: 65, medium: 35, low: 10, info: 5 }
-  return map[finding.severity] || 0
-}
-
-const computePredictedScore = (currentScore: number, finding: Finding): number => {
-  if (finding.predicted_score_after_fix != null) {return finding.predicted_score_after_fix}
-  const reduction = computeRiskReduction(finding)
-  const improvement = Math.round((reduction / 100) * (100 - currentScore) * 0.3)
-  return Math.min(100, currentScore + improvement)
-}
+const computePredictedScore = (currentScore: number, finding: Finding): number =>
+  finding.predicted_score_after_fix ?? currentScore
 
 const severityBorderColors: Record<string, string> = {
   critical: "border-l-red-500",
@@ -67,9 +46,18 @@ const severityBorderColors: Record<string, string> = {
   info: "border-l-gray-500",
 }
 
+function analysisStatusLabel(finding: Finding): string {
+  if (finding.analysis_status === "completed") {
+    return finding.ai_generated ? "AI analysis completed" : "Rule-based guidance completed"
+  }
+  if (finding.analysis_status === "provider_unavailable") {return "Analysis unavailable"}
+  if (finding.analysis_status === "not_supported") {return "Analysis not supported"}
+  return "Analysis pending"
+}
+
 export function FindingDetailsDrawer({
   finding, isOpen, onClose, currentScore,
-  onCopyFix, onDownloadPatch, onCreatePR
+  onCopyFix, onDownloadPatch, onCreatePR, onRegeneratePatch
 }: FindingDetailsDrawerProps) {
   const [copied, setCopied] = useState(false)
   const [prConfirm, setPrConfirm] = useState<PRConfirmation | null>(null)
@@ -77,11 +65,14 @@ export function FindingDetailsDrawer({
   if (!finding) {return null}
 
   const severityColor = getSeverityColor(finding.severity)
-  const riskReduction = computeRiskReduction(finding)
+  const riskReduction = finding.risk_reduction_score
   const predictedScore = computePredictedScore(currentScore, finding)
   const improvement = predictedScore - currentScore
+  const hasSecurityProjection = finding.predicted_score_after_fix != null
   const repoPath = sanitizePath(finding.file_path)
   const severityBorder = severityBorderColors[finding.severity] || "border-l-gray-500"
+  const formattedRuleId = formatRuleIdentifier(finding.rule_id)
+  const documentationUrl = resolveRuleDocumentationUrl(finding)
 
   const handleCopy = async () => {
     if (!finding.fix_code) {return}
@@ -123,7 +114,7 @@ export function FindingDetailsDrawer({
                 animate={{ x: 0 }}
                 exit={{ x: "100%" }}
                 transition={{ type: "spring", damping: 30, stiffness: 300 }}
-                className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-2xl bg-[#0a0a10] border-l border-white/10 overflow-hidden flex flex-col"
+                className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-2xl border-l border-white/15 bg-slate-900/55 backdrop-blur-xl saturate-150 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)] overflow-hidden flex flex-col"
                 aria-label="Finding details"
               >
               {/* Header */}
@@ -135,7 +126,7 @@ export function FindingDetailsDrawer({
                   )}>
                     {finding.severity}
                   </span>
-                  <span className="text-xs text-white/40 font-mono truncate">{finding.rule_id}</span>
+                  <span className="text-xs text-white/40 font-mono truncate" title={finding.rule_id}>{formattedRuleId}</span>
                   {finding.confidence != null && (
                     <span className={cn(
                       "text-[10px] font-medium px-1.5 py-0.5 rounded",
@@ -163,13 +154,23 @@ export function FindingDetailsDrawer({
                     </h2>
                     <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
-                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Category</div>
-                        <div className="text-xs font-medium text-white/70 capitalize truncate">{finding.category}</div>
+                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Severity</div>
+                        <div className={cn("text-xs font-semibold uppercase", severityColor.text)}>{finding.severity}</div>
                       </div>
                       <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
-                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Scanner</div>
+                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Detection source</div>
                         <div className="text-xs font-medium text-white/70 truncate">
-                          {finding.scanner_name || "DevArchAI"}
+                          {finding.scanner_name || (finding.detection_source === "devarchai_scanner" ? "DevArchAI scanner" : "DevArchAI rules")}
+                        </div>
+                      </div>
+                      <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
+                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Rule ID</div>
+                        <div className="text-xs font-medium text-white/70 font-mono truncate">{finding.scanner_rule_id || finding.rule_id}</div>
+                      </div>
+                      <div className="rounded-lg border border-indigo-500/10 bg-indigo-500/5 p-2.5">
+                        <div className="text-[10px] text-indigo-300/50 uppercase tracking-wider mb-1">DevArchAI analysis</div>
+                        <div className="text-xs font-medium text-indigo-200/80">
+                          {analysisStatusLabel(finding)}
                         </div>
                       </div>
                       <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
@@ -210,20 +211,18 @@ export function FindingDetailsDrawer({
                           )}
                         </div>
                       )}
-                      <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
-                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Est. Fix Time</div>
-                        <div className="text-xs font-medium text-white/70">{estimateFixTime(finding)}</div>
-                      </div>
-                      <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
-                        <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Risk Reduction</div>
-                        <div className={cn(
-                          "text-xs font-bold",
-                          riskReduction >= 60 ? "text-emerald-400" :
-                          riskReduction >= 30 ? "text-yellow-400" : "text-blue-400"
-                        )}>
-                          +{riskReduction}%
+                      {finding.estimated_fix_time && (
+                        <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
+                          <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Estimated fix time</div>
+                          <div className="text-xs font-medium text-white/70">{finding.estimated_fix_time}</div>
                         </div>
-                      </div>
+                      )}
+                      {riskReduction != null && (
+                        <div className="rounded-lg border border-white/5 bg-white/[0.02] p-2.5">
+                          <div className="text-[10px] text-white/30 uppercase tracking-wider mb-1">Estimated risk reduction</div>
+                          <div className="text-xs font-bold text-indigo-300">{riskReduction}%</div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -311,6 +310,18 @@ export function FindingDetailsDrawer({
                       <h4 className="text-xs font-semibold text-cyan-300 uppercase tracking-wider">
                         Stored remediation patch
                       </h4>
+                      {['patch_rejected', 'stale_patch', 'regeneration_required'].includes(String(
+                        finding.patch_status ||
+                        (finding.processing_metadata?.remediation as { patch_status?: string })?.patch_status || ''
+                      )) && (
+                        <div className="rounded-lg border border-red-400/20 bg-red-400/10 p-3">
+                          <p className="text-xs font-semibold text-red-200">Patch could not be applied safely</p>
+                          <p className="mt-1 text-xs leading-relaxed text-red-200/70">The source context changed or the generated diff did not match the target file. The original file was preserved.</p>
+                          {onRegeneratePatch && <Button variant="secondary" size="sm" className="mt-3" onClick={() => onRegeneratePatch(finding.id ?? finding.rule_id)}>
+                            Regenerate against source
+                          </Button>}
+                        </div>
+                      )}
                       <p className="text-xs text-white/60">
                         Status:{' '}
                         <span className="text-cyan-200 font-medium">
@@ -379,11 +390,13 @@ export function FindingDetailsDrawer({
                   )}
 
                   {/* 8. AI Explanation */}
-                  {finding.ai_explanation && (
+                  {finding.ai_explanation && finding.analysis_status === "completed" && (
                     <div className="rounded-xl border border-purple-500/20 bg-purple-500/5 p-4">
                       <div className="flex items-center gap-2 mb-2">
                         <MessageSquare className="w-4 h-4 text-purple-400" />
-                        <h4 className="text-xs font-semibold text-purple-300 uppercase tracking-wider">AI Explanation</h4>
+                        <h4 className="text-xs font-semibold text-purple-300 uppercase tracking-wider">
+                          {finding.explanation_source === 'ai_generated' ? 'AI-generated explanation' : 'DevArchAI analysis'}
+                        </h4>
                       </div>
                       <p className="text-sm text-purple-200/70 leading-relaxed">{finding.ai_explanation}</p>
                       <AISourceBadge
@@ -396,7 +409,7 @@ export function FindingDetailsDrawer({
                   )}
 
                   {/* 8b. Documentation Sources (strict provenance) */}
-                  {((finding.sources && finding.sources.length > 0) || finding.documentation_status) && (
+                  {((finding.sources && finding.sources.length > 0) || finding.documentation_status || finding.documentation_source) && (
                     <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
                       <div className="flex items-center gap-2 mb-3">
                         <BookOpen className="w-4 h-4 text-white/30" />
@@ -411,22 +424,22 @@ export function FindingDetailsDrawer({
                   )}
 
                   {/* 9. References */}
-                  {(finding.documentation_url || (finding.references && finding.references.length > 0)) && (
+                  {(documentationUrl || (finding.references && finding.references.length > 0)) && (
                     <div className="rounded-xl border border-white/5 bg-white/[0.02] p-4">
                       <div className="flex items-center gap-2 mb-3">
                         <BookOpen className="w-4 h-4 text-white/30" />
                         <h4 className="text-xs font-semibold text-white/50 uppercase tracking-wider">References</h4>
                       </div>
                       <div className="space-y-2">
-                        {finding.documentation_url && (
+                        {documentationUrl && (
                           <a
-                            href={finding.documentation_url}
+                            href={documentationUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center gap-2 text-xs text-indigo-400 hover:text-indigo-300 transition-colors"
                           >
                             <ExternalLink className="w-3 h-3 shrink-0" />
-                            Official Documentation
+                            Verified reference
                           </a>
                         )}
                         {finding.references?.filter((ref): ref is string => !!ref).map((ref, idx) => (
@@ -452,12 +465,18 @@ export function FindingDetailsDrawer({
                       <h4 className="text-xs font-semibold text-white/50 uppercase tracking-wider">Analysis Pipeline</h4>
                     </div>
                     <div className="relative">
-                      {(() => {
+                        {(() => {
+                        const analysisCompleted = finding.analysis_status === "completed"
+                        const analysisDescription = analysisCompleted
+                          ? (finding.ai_generated ? "AI security context analysis completed" : "Rule-based guidance completed")
+                          : finding.analysis_status === "provider_unavailable"
+                            ? "AI provider was unavailable for this finding"
+                            : "Waiting for persisted analysis results"
                         const stages = [
                           { icon: ScanSearch, label: "Scanner Detection", description: `Identified by ${finding.scanner_name || "DevArchAI"}${finding.scanner_rule_id ? ` (rule: ${finding.scanner_rule_id})` : ""}`, active: true },
                           { icon: GitMerge, label: "Finding Normalization", description: "Standardized into common format across scanners", active: true },
-                          { icon: Search, label: "AI Analysis", description: "Deep security context analysis", active: !!finding.ai_explanation },
-                          { icon: Zap, label: "Risk Scoring", description: `${finding.severity.toUpperCase()} severity — ${computeRiskReduction(finding)}% risk reduction if fixed`, active: true },
+                          { icon: Search, label: "AI Analysis", description: analysisDescription, active: analysisCompleted },
+                          { icon: Zap, label: "Risk Scoring", description: `${finding.severity.toUpperCase()} severity`, active: true },
                           { icon: Shield, label: "Business Impact", description: finding.business_impact || finding.impact || "Contextual business risk assessment", active: !!finding.business_impact },
                           { icon: Sparkles, label: "Fix Generation", description: "AI-powered remediation", active: !!finding.fix_code },
                           { icon: GitPullRequest, label: "One-Click PR", description: "Create patch PR with a single click", active: true },
@@ -507,6 +526,7 @@ export function FindingDetailsDrawer({
                   </div>
 
                   {/* 11. Security Improvement */}
+                  {hasSecurityProjection && (
                   <div className="rounded-xl border border-white/5 bg-gradient-to-br from-indigo-950/30 to-slate-900/50 p-5">
                     <div className="flex items-center gap-2 mb-4">
                       <TrendingUp className="w-4 h-4 text-indigo-400" />
@@ -535,6 +555,7 @@ export function FindingDetailsDrawer({
                       </div>
                     </div>
                   </div>
+                  )}
                 </div>
               </div>
 
@@ -556,8 +577,8 @@ export function FindingDetailsDrawer({
                     <GitPullRequest className="w-4 h-4 mr-1.5" />
                     PR
                   </Button>
-                  {finding.documentation_url && (
-                    <Button variant="ghost" size="sm" onClick={() => window.open(finding.documentation_url, '_blank')}>
+                  {documentationUrl && (
+                    <Button variant="ghost" size="sm" onClick={() => window.open(documentationUrl, '_blank')}>
                       <ExternalLink className="w-4 h-4 mr-1.5" />
                       Docs
                     </Button>

@@ -2,18 +2,41 @@ import { motion } from "framer-motion"
 import { FileCode } from "lucide-react"
 import { memo } from "react"
 
-import { cn, getFileName, getSeverityColor, sanitizePath } from "../../lib/utils"
+import { cn, getSeverityColor, sanitizePath } from "../../lib/utils"
 
 interface TopAffectedFilesProps {
-  topFiles: { file_path: string; findings_count: number; severities: Record<string, number> }[]
+  topFiles: {
+    file_path: string
+    findings_count: number
+    actionable_count?: number
+    risk_weight?: number
+    line_numbers?: number[]
+    severities: Record<string, number>
+  }[]
+  onFileSelect?: (filePath: string) => void
 }
 
 export const TopAffectedFiles = memo(function TopAffectedFiles({
   topFiles,
+  onFileSelect,
 }: TopAffectedFilesProps) {
   if (!topFiles || topFiles.length === 0) { return null }
 
-  const maxCount = topFiles[0]?.findings_count || 1
+  const files = Array.from(topFiles.reduce((map, file) => {
+    const current = map.get(file.file_path)
+    if (!current) {
+      map.set(file.file_path, { ...file, severities: { ...file.severities } })
+      return map
+    }
+    current.findings_count += file.findings_count
+    current.actionable_count = (current.actionable_count ?? 0) + (file.actionable_count ?? Math.max(0, file.findings_count - (file.severities.info ?? 0)))
+    current.risk_weight = (current.risk_weight ?? 0) + (file.risk_weight ?? 0)
+    for (const [severity, count] of Object.entries(file.severities)) {
+      current.severities[severity] = (current.severities[severity] ?? 0) + count
+    }
+    return map
+  }, new Map<string, TopAffectedFilesProps['topFiles'][number]>()).values())
+  const maxRisk = Math.max(...files.map(file => file.risk_weight ?? 0), 1)
 
   return (
     <motion.div
@@ -26,11 +49,14 @@ export const TopAffectedFiles = memo(function TopAffectedFiles({
       </h3>
 
       <div className="space-y-2">
-        {topFiles.slice(0, 8).map((file, i) => {
-          const barPct = (file.findings_count / maxCount) * 100
+        {files.slice(0, 8).map((file, i) => {
+          const barPct = ((file.risk_weight ?? 0) / maxRisk) * 100
           const hasHigh = (file.severities.critical || 0) > 0 || (file.severities.high || 0) > 0
           return (
-            <motion.div
+            <motion.button
+              type="button"
+              onClick={() => onFileSelect?.(file.file_path)}
+              aria-label={`Show findings for ${file.file_path}`}
               key={file.file_path}
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
@@ -44,14 +70,14 @@ export const TopAffectedFiles = memo(function TopAffectedFiles({
             >
               <div className="flex items-center gap-2 mb-1">
                 <FileCode className={cn("w-3 h-3 shrink-0", hasHigh ? "text-red-400/60" : "text-white/20")} />
-                <span className="text-xs text-white/70 truncate flex-1" title={sanitizePath(file.file_path)}>
-                  {getFileName(file.file_path)}
+                <span className="text-xs text-white/70 truncate flex-1 text-left" title={sanitizePath(file.file_path)}>
+                  {sanitizePath(file.file_path)}
                 </span>
                 <span className={cn(
                   "text-[10px] font-mono font-bold shrink-0",
                   hasHigh ? "text-red-400" : "text-white/40"
                 )}>
-                  {file.findings_count}
+                  {file.actionable_count ?? Math.max(0, file.findings_count - (file.severities.info ?? 0))} actionable
                 </span>
               </div>
               <div className="flex items-center gap-1 ml-5">
@@ -73,7 +99,7 @@ export const TopAffectedFiles = memo(function TopAffectedFiles({
                   )
                 })}
               </div>
-            </motion.div>
+            </motion.button>
           )
         })}
       </div>

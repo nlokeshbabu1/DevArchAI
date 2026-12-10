@@ -103,6 +103,15 @@ export function Dashboard() {
   const errorMessage = hasError instanceof Error ? hasError.message : 'Failed to load dashboard data'
 
   useEffect(() => {
+    if (searchParams.get('newScan') === '1') {
+      setShowScanPanel(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete('newScan')
+      setSearchParams(next, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
+
+  useEffect(() => {
     if (summary) {
       setStats({
         totalRepositories: summary.total_repositories || 0,
@@ -113,7 +122,10 @@ export function Dashboard() {
     }
   }, [summary])
 
-  const summaryScore = getValidScore({ overall_score: summary?.average_score })
+  const summaryScore = getValidScore({
+    security_score: summary?.security_score,
+    overall_score: summary?.average_score,
+  })
   const recentScoreValues = recentScans.reduce<number[]>((scores, scan) => {
     const scanScore = getValidScore(scan)
     if (scanScore !== null) {scores.push(scanScore)}

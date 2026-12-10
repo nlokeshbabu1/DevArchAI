@@ -27,7 +27,7 @@ export const HeroProductPreview = memo(function HeroProductPreview() {
       transition={{ duration: 0.55, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
       aria-label="Example scan results preview"
     >
-      <div className="rounded-2xl border border-white/[0.1] bg-[#0a0f1e]/90 shadow-[0_32px_64px_-24px_rgba(0,0,0,0.65)] overflow-hidden">
+      <div className="overflow-hidden rounded-2xl border border-cyan-500/15 bg-[#060b16]/90 shadow-[0_32px_64px_-24px_rgba(0,0,0,0.7)] ring-1 ring-white/[0.06]">
         <div className="flex items-center gap-2 border-b border-white/[0.08] px-4 py-2.5 bg-white/[0.02]">
           <span className="h-2.5 w-2.5 rounded-full bg-red-400/80" aria-hidden />
           <span className="h-2.5 w-2.5 rounded-full bg-amber-400/80" aria-hidden />
@@ -111,7 +111,7 @@ export function LandingProductPreview() {
         </div>
 
         <motion.div
-          className="mx-auto max-w-5xl rounded-2xl border border-white/[0.1] bg-[#0a0f1e]/80 overflow-hidden"
+          className="mx-auto max-w-5xl overflow-hidden rounded-2xl border border-white/[0.1] bg-[#060b16]/85 ring-1 ring-cyan-500/10"
           initial={reduced ? undefined : { opacity: 0, y: 24 }}
           whileInView={reduced ? undefined : { opacity: 1, y: 0 }}
           viewport={{ once: true, margin: '-60px' }}

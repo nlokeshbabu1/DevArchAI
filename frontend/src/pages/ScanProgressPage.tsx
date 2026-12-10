@@ -19,8 +19,11 @@ import { ScanPipeline } from '../components/scans/ScanPipeline'
 import { SecurityScore } from '../components/ui/SecurityScore'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { Button, Card } from '../components/ui-animated'
+import { useElapsedTime } from '../hooks/useElapsedTime'
 import { useScanWebSocket } from '../hooks/useScanWebSocket'
-import { cn, copyToClipboard } from '../lib/utils'
+import { getScanCompletionPresentation } from '../lib/scanLifecycle'
+import { isScannerFinished, normalizeScannerWsStatus } from '../lib/scannerStatus'
+import { cn, copyToClipboard, formatDuration } from '../lib/utils'
 import { useAuthStore } from '../stores/auth-store'
 import type { ScanStage, StageMetadata, SeverityCounts, ScanEvent } from '../types'
 
@@ -29,6 +32,8 @@ interface ScanResult {
   scan_id: string
   scan_status?: string
   ai_status?: 'pending' | 'queued' | 'processing' | 'completed' | 'failed'
+  completion_state?: 'completed' | 'partial' | 'ai_enrichment_pending' | 'ai_enrichment_running'
+  security_grade_status?: 'final' | 'provisional'
   repository_url: string
   repository_name?: string
   security_score: number
@@ -57,37 +62,6 @@ interface ScanResult {
 }
 
 const EASE = [0.16, 1, 0.3, 1] as const
-
-function useElapsedTime(startedAt: string | null | undefined, isTerminal: boolean, completedAt?: string | null): number {
-  const [elapsed, setElapsed] = useState(0)
-  const endTimeRef = useRef<number | null>(null)
-
-  useEffect(() => {
-    if (!startedAt) {return}
-    const start = new Date(startedAt).getTime()
-    if (isNaN(start)) {return}
-
-    if (isTerminal) {
-      const end = completedAt ? new Date(completedAt).getTime() : Date.now()
-      endTimeRef.current = end
-      setElapsed(Math.floor((end - start) / 1000))
-      return
-    }
-
-    setElapsed(Math.floor((Date.now() - start) / 1000))
-    const i = setInterval(() => {
-      setElapsed(Math.floor((Date.now() - start) / 1000))
-    }, 1000)
-    return () => clearInterval(i)
-  }, [startedAt, isTerminal, completedAt])
-
-  return elapsed
-}
-
-function fmt(seconds: number): string {
-  if (seconds < 0) {return '00:00'}
-  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
-}
 
 const SEV: Record<string, { c: string; bg: string; bd: string; hex: string }> = {
   critical: { c: 'text-red-400', bg: 'bg-red-500/10', bd: 'border-red-500/30', hex: '#ef4444' },
@@ -328,7 +302,7 @@ export function ScanProgressPage() {
     enabled: authReady && isValidScanId, retry: 3, staleTime: 0,
   })
 
-  const { data: result, isLoading: resultsLoading } = useQuery<ScanResult>({
+  const { data: result, isLoading: resultsLoading, refetch: refetchReport } = useQuery<ScanResult>({
     queryKey: ['scan-report', id],
     queryFn: async () => { if (!id) {throw new Error('No scan ID');} return (await scansApi.getScanResults(id)) as ScanResult },
     enabled: authReady && isValidScanId && !!scanState?.is_terminal && scanState.status === 'completed',
@@ -366,6 +340,7 @@ export function ScanProgressPage() {
 
   const effectiveAiStatus = (result?.ai_status ?? aiJobStatus?.ai_status ?? null) as ScanResult['ai_status'] | null
   const isAiStillPending = effectiveAiStatus === 'pending' || effectiveAiStatus === 'queued' || effectiveAiStatus === 'processing'
+  const completionPresentation = getScanCompletionPresentation(scanState?.status, effectiveAiStatus)
 
   const repoName = result?.repository_name ||
     result?.repository_url?.split('/').slice(-2).join('/') ||
@@ -447,8 +422,8 @@ export function ScanProgressPage() {
 
   // Timer: uses backend started_at, stops on terminal, shows backend duration when complete
   const elapsed = useElapsedTime(
-    (isTerminal || wsFailed) ? null : startedAt,
-    !!(isTerminal || wsFailed),
+    startedAt,
+    !!(isTerminal || wsFailed || wsComplete),
     completedAt,
   )
 
@@ -459,8 +434,12 @@ export function ScanProgressPage() {
   const executedRules = useMemo(() =>
     Object.values(scanners).filter(s => s.status === 'completed_with_findings' || s.status === 'completed_no_findings')
       .reduce((s, v) => s + (v.rules_count || 0), 0), [scanners])
-  const completedScanners = useMemo(() =>
-    Object.values(scanners).filter(s => s.status === 'completed_with_findings' || s.status === 'completed_no_findings').length, [scanners])
+  const scannersTotal = wsState?.scannersTotal
+    ?? (Object.keys(scanners).length > 0 ? Object.keys(scanners).length : 0)
+  const completedScanners = useMemo(
+    () => Object.values(scanners).filter(s => isScannerFinished(normalizeScannerWsStatus(s.status))).length,
+    [scanners],
+  )
   const activeAiPhase = useMemo(() => {
     if (!aiProgress?.phase) {return -1}
     const idx = AI_PHASES.findIndex(p => aiProgress.phase.toLowerCase().includes(p.key))
@@ -622,7 +601,7 @@ export function ScanProgressPage() {
             <div>
               <h1 className="text-2xl font-bold text-foreground tracking-tight">{repoName}</h1>
               <p className="text-sm text-muted-foreground mt-0.5">
-                Scan results &middot; {branch} &middot; {finalDuration}s duration
+                Scan results &middot; {branch} &middot; {formatDuration(finalDuration)} duration
               </p>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -660,10 +639,13 @@ export function ScanProgressPage() {
                   <CheckCircle2 className="h-6 w-6 text-emerald-400" />
                 </motion.div>
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-lg font-bold text-foreground mb-1">Scan Complete</h2>
-                  <p className="text-sm text-muted-foreground">Repository infrastructure analyzed &mdash; {finalDuration}s duration, {result.files_analyzed} files scanned</p>
+                  <h2 className="text-lg font-bold text-foreground mb-1">
+                    {completionPresentation === 'enriching' ? 'Static Scan Complete — Enriching with AI...' : completionPresentation === 'partial' ? 'Static Scan Complete — AI enrichment unavailable' : 'Scan Complete'}
+                  </h2>
+                  <p className="text-sm text-muted-foreground">Repository infrastructure analyzed &mdash; {formatDuration(finalDuration)} duration, {result.files_analyzed} files scanned</p>
                   <div className="flex items-center gap-4 mt-3 flex-wrap">
                     <SecurityScore data={scoreData} size="sm" showGrade showLabel />
+                    {result.security_grade_status === 'provisional' && <StatusBadge status="processing" label="Provisional grade" dot />}
                     {(['critical', 'high', 'medium', 'low', 'info'] as const).map(s =>
                       sevCounts[s] > 0 && (
                         <span key={s} className={cn('text-xs tabular-nums', MONO, SEV[s].c)}>{sevCounts[s]} {s}</span>
@@ -704,7 +686,13 @@ export function ScanProgressPage() {
             onRescan={handleRescan} onDownload={(fmt) => { void handleDownload(fmt as any) }}
             onShare={handleShare} onFindFix={(fid: string) => setExpandedFinding(fid)}
             onGenerateFix={(fid: string) => setExpandedFinding(fid)} onCreatePR={handleCreateGlobalPR}
+            onRegeneratePatch={async (findingId: string) => {
+              if (!findingId) {return}
+              await scansApi.regenerateFindingPatch(findingId)
+              await refetchReport()
+            }}
             hideHeaderActions
+            hideSummaryHero
           />
         </>
       )
@@ -741,7 +729,7 @@ export function ScanProgressPage() {
           )}
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Clock className="w-3.5 h-3.5" />
-            <span className={cn(MONO, 'tabular-nums')}>{fmt(elapsed)}</span>
+            <span className={cn(MONO, 'tabular-nums')}>{formatDuration(elapsed)}</span>
           </div>
           <Button variant="ghost" size="sm" disabled>
             <RotateCcw className="h-3.5 w-3.5 mr-1.5" />Rescan
@@ -781,7 +769,9 @@ export function ScanProgressPage() {
           )}
           <div className="ml-auto flex items-center gap-1.5 text-xs text-white/40">
             <Shield className="w-3.5 h-3.5" />
-            <span className={MONO}>{Object.keys(scanners).length > 0 ? `${completedScanners}/${Object.keys(scanners).length} scanners` : 'Initializing...'}</span>
+            <span className={MONO}>
+              {scannersTotal > 0 ? `${completedScanners}/${scannersTotal} scanners` : 'Initializing scanners...'}
+            </span>
           </div>
         </motion.div>
 

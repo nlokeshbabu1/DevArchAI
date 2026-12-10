@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Mail, Lock, Eye, EyeOff, Github, Loader2,
-  CheckCircle, AlertCircle, ArrowRight, Shield
+  CheckCircle, AlertCircle, ArrowRight
 } from 'lucide-react'
 import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -208,7 +208,7 @@ export function Login() {
 
   if (authBootstrapping) {
     return (
-      <AuthLayout>
+      <AuthLayout variant="login">
         <div className="flex flex-col items-center justify-center py-16 gap-4" role="status" aria-live="polite">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
           <p className="text-sm text-slate-400">Restoring your session…</p>
@@ -218,12 +218,11 @@ export function Login() {
   }
 
   return (
-    <AuthLayout>
-      <div className="space-y-6">
-        {/* Header */}
+    <AuthLayout variant="login">
+      <div className="flex flex-col auth-section-gap">
         <div className="text-center lg:text-left">
-          <h1 className="text-2xl sm:text-[1.75rem] font-bold text-white tracking-tight">Welcome back</h1>
-          <p className="text-sm text-slate-400 mt-1.5">Sign in to continue securing your infrastructure</p>
+          <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">Welcome back</h1>
+          <p className="mt-0.5 text-xs text-slate-400">Continue securing your infrastructure</p>
         </div>
 
         {/* Error */}
@@ -259,7 +258,7 @@ export function Login() {
         </AnimatePresence>
 
         {/* OAuth Buttons */}
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button
             type="button"
             onClick={handleGithubLogin}
@@ -267,8 +266,8 @@ export function Login() {
             className="auth-oauth-btn group"
             aria-label="Login with GitHub"
           >
-            <Github className="h-4 w-4 text-slate-400 group-hover:text-white transition-colors" />
-            <span>Continue with GitHub</span>
+            <Github className="h-3.5 w-3.5 text-slate-400 group-hover:text-white transition-colors" />
+            <span>GitHub</span>
           </button>
           <button
             type="button"
@@ -277,30 +276,29 @@ export function Login() {
             className="auth-oauth-btn group"
             aria-label="Login with GitLab"
           >
-            <svg className="h-4 w-4 text-slate-400 group-hover:text-orange-400 transition-colors" viewBox="0 0 24 24" fill="currentColor">
+            <svg className="h-3.5 w-3.5 text-slate-400 group-hover:text-orange-400 transition-colors" viewBox="0 0 24 24" fill="currentColor">
               <path d="M22.65 14.39L12 22.13 1.35 14.39a.84.84 0 01-.3-.94l1.22-3.78 2.44-7.51A.42.42 0 014.82 2a.43.43 0 01.58 0 .42.42 0 01.11.18l2.44 7.49h8.1l2.44-7.51A.42.42 0 0118.6 2a.43.43 0 01.58 0 .42.42 0 01.11.18l2.44 7.51L23 13.45a.84.84 0 01-.35.94z"/>
             </svg>
-            <span>Continue with GitLab</span>
+            <span>GitLab</span>
           </button>
         </div>
 
-        {/* Divider */}
-        <div className="relative">
+        <div className="relative auth-divider-compact">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-white/[0.06]" />
           </div>
           <div className="relative flex justify-center">
-            <span className="px-3 text-[11px] font-medium text-slate-500 uppercase tracking-wider bg-[#0B1020]">
+            <span className="auth-divider-label px-3 text-[11px] font-medium uppercase tracking-wider text-slate-500">
               or continue with email
             </span>
           </div>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form onSubmit={handleSubmit} className="flex flex-col auth-field-gap" noValidate>
           {/* Email */}
           <div className={shakeField === 'email' ? 'auth-shake' : ''}>
-            <label htmlFor="email" className="block text-[13px] font-medium text-slate-300 mb-1.5">
+            <label htmlFor="email" className="mb-1 block text-xs font-medium text-slate-300">
               Email address
             </label>
             <div className="relative">
@@ -338,7 +336,7 @@ export function Login() {
 
           {/* Password */}
           <div className={shakeField === 'password' ? 'auth-shake' : ''}>
-            <label htmlFor="password" className="block text-[13px] font-medium text-slate-300 mb-1.5">
+            <label htmlFor="password" className="mb-1 block text-xs font-medium text-slate-300">
               Password
             </label>
             <div className="relative">
@@ -418,22 +416,21 @@ export function Login() {
           </button>
         </form>
 
-        {/* Sign up link */}
-        <p className="text-center text-[13px] text-slate-400">
-          Don&apos;t have an account?{' '}
-          <Link to="/register" className="text-primary hover:text-primary/80 font-semibold transition-colors">
-            Create free account
-          </Link>
-        </p>
-
-        {/* Terms */}
-        <p className="text-[11px] text-center text-slate-500 leading-relaxed">
-          By signing in, you agree to DevArchAI&apos;s{' '}
-          <Link to="/docs/getting-started" className="text-slate-400 hover:text-white transition-colors underline">
-            acceptable use terms
-          </Link>
-          {' '}for security scanning services.
-        </p>
+        <div className="space-y-1 text-center text-[11px] leading-snug text-slate-500">
+          <p className="text-slate-400">
+            Don&apos;t have an account?{' '}
+            <Link to="/register" className="font-semibold text-primary hover:text-primary/80">
+              Create free account
+            </Link>
+          </p>
+          <p>
+            By signing in, you agree to{' '}
+            <Link to="/docs/getting-started" className="text-slate-400 underline hover:text-white">
+              acceptable use terms
+            </Link>
+            .
+          </p>
+        </div>
       </div>
     </AuthLayout>
   )

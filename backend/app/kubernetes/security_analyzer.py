@@ -4,6 +4,17 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.kubernetes.finding_utils import deduplicate_security_findings
+
+# Built-in / platform-managed roles: report at informational when wildcards are expected.
+_SYSTEM_ROLE_PREFIXES = (
+    "system:",
+    "k3s-",
+    "eks:",
+    "gke:",
+    "cluster-admin",
+)
+
 REMEDIATION: dict[str, str] = {
     "K8S-SEC-PRIV": "Set securityContext.privileged=false and use least-privilege capabilities.",
     "K8S-SEC-ROOT": "Set securityContext.runAsNonRoot=true and runAsUser > 0.",
@@ -313,7 +324,19 @@ def analyze_cluster_security(
     if rbac_api:
         findings.extend(_analyze_rbac(rbac_api))
 
-    return findings[:300]
+    return deduplicate_security_findings(findings[:300])
+
+
+def _is_wildcard_rule(rule: Any) -> bool:
+    verbs = set(rule.verbs or [])
+    resources = set(rule.resources or [])
+    api_groups = set(rule.api_groups or [])
+    return "*" in verbs or "*" in resources or "*" in api_groups
+
+
+def _system_managed_role(name: str) -> bool:
+    n = name.lower()
+    return any(n.startswith(p) or n == p for p in _SYSTEM_ROLE_PREFIXES)
 
 
 def _analyze_rbac(rbac_api: Any) -> list[dict[str, Any]]:
@@ -321,41 +344,51 @@ def _analyze_rbac(rbac_api: Any) -> list[dict[str, Any]]:
     try:
         cluster_roles = rbac_api.list_cluster_role(_request_timeout=15).items
         for cr in cluster_roles:
+            name = cr.metadata.name or ""
+            wildcards: list[dict[str, Any]] = []
             for rule in cr.rules or []:
-                verbs = set(rule.verbs or [])
-                resources = rule.resources or []
-                if "*" in verbs or "*" in resources:
-                    findings.append(
-                        _finding(
-                            "K8S-SEC-RBAC-WILDCARD",
-                            "Wildcard RBAC rule detected",
-                            f"ClusterRole {cr.metadata.name} contains wildcard permissions.",
-                            "high",
-                            "",
-                            f"ClusterRole/{cr.metadata.name}",
-                            evidence={"verbs": list(verbs), "resources": list(resources)},
-                        )
-                    )
-                if cr.metadata.name == "cluster-admin" and rule.verbs and "get" in verbs:
-                    pass  # expected for cluster-admin definition
+                if not _is_wildcard_rule(rule):
+                    continue
+                wildcards.append(
+                    {
+                        "verbs": list(rule.verbs or []),
+                        "resources": list(rule.resources or []),
+                        "api_groups": list(rule.api_groups or []),
+                    }
+                )
+            if not wildcards:
+                continue
+            severity = "informational" if _system_managed_role(name) else "high"
+            findings.append(
+                _finding(
+                    "K8S-SEC-RBAC-WILDCARD",
+                    "Wildcard RBAC rule detected",
+                    f"ClusterRole {name} contains wildcard permissions in {len(wildcards)} rule(s).",
+                    severity,
+                    "",
+                    f"ClusterRole/{name}",
+                    evidence={"wildcard_rules": wildcards, "managed_role": _system_managed_role(name)},
+                )
+            )
 
         bindings = rbac_api.list_cluster_role_binding(_request_timeout=15).items
         for binding in bindings:
-            if binding.role_ref.name == "cluster-admin":
-                for subject in binding.subjects or []:
-                    findings.append(
-                        _finding(
-                            "K8S-SEC-RBAC-CLUSTER-ADMIN",
-                            "cluster-admin binding detected",
-                            f"Subject {subject.kind}/{subject.name} bound to cluster-admin.",
-                            "high",
-                            subject.namespace or "",
-                            f"ClusterRoleBinding/{binding.metadata.name}",
-                            evidence={
-                                "subject": f"{subject.kind}/{subject.name}",
-                            },
-                        )
-                    )
+            if binding.role_ref.name != "cluster-admin":
+                continue
+            subjects = [f"{s.kind}/{s.name}" for s in (binding.subjects or [])]
+            if not subjects:
+                continue
+            findings.append(
+                _finding(
+                    "K8S-SEC-RBAC-CLUSTER-ADMIN",
+                    "cluster-admin binding detected",
+                    f"ClusterRoleBinding {binding.metadata.name} grants cluster-admin to: {', '.join(subjects[:5])}.",
+                    "high",
+                    "",
+                    f"ClusterRoleBinding/{binding.metadata.name}",
+                    evidence={"subjects": subjects},
+                )
+            )
     except Exception:
         pass
     return findings

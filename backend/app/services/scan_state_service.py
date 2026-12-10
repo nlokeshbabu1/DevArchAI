@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.finding import Finding
 from app.models.scan import Scan, ScanStatus
+from app.scanners.registry import ScannerRegistry
 from app.services.scan_lifecycle import format_technology_label, lifecycle_stage_for_internal
 from app.services.technology_classifier import classify_technology
 
@@ -118,9 +119,32 @@ def build_scan_state_snapshot_sync(scan: Scan, findings: list[Finding] | None = 
     else:
         progress = None
 
+    scanners_total = len(ScannerRegistry().get_all_adapter_ids())
+    scanners: dict[str, dict[str, Any]] = {}
+    for execution in getattr(scan, "scanner_executions", None) or []:
+        status_value = str(getattr(execution, "status", "") or "").lower()
+        scanners[str(execution.scanner_id)] = {
+            "scanner_id": execution.scanner_id,
+            "scanner_name": execution.scanner_name,
+            "status": status_value,
+            "findings_count": execution.findings_count or 0,
+            "error": execution.error_message,
+            "skipped_reason": execution.skipped_reason,
+        }
+
+    scan_outcome = None
+    scan_outcome_message = None
+    if isinstance(scan.detected_stack, dict):
+        scan_outcome = scan.detected_stack.get("scan_outcome")
+        scan_outcome_message = scan.detected_stack.get("scan_outcome_message")
+
     return {
         "event": "scan_state",
         "scan_id": str(scan.id),
+        "scanners_total": scanners_total,
+        "scanners": scanners,
+        "scan_outcome": scan_outcome,
+        "scan_outcome_message": scan_outcome_message,
         "status": scan.status.value,
         "stage": stage,
         "progress": progress,
@@ -148,6 +172,8 @@ def build_scan_state_snapshot_sync(scan: Scan, findings: list[Finding] | None = 
 
 async def build_scan_state_snapshot_async(db: AsyncSession, scan_id: str) -> dict[str, Any] | None:
     """Load scan + findings from DB and return authoritative state."""
+    from app.models.scanner_execution import ScannerExecutionRecord
+
     result = await db.execute(select(Scan).where(Scan.id == scan_id))
     scan = result.scalar_one_or_none()
     if not scan:
@@ -155,4 +181,8 @@ async def build_scan_state_snapshot_async(db: AsyncSession, scan_id: str) -> dic
 
     findings_result = await db.execute(select(Finding).where(Finding.scan_id == scan_id))
     findings = findings_result.scalars().all()
+    executions_result = await db.execute(
+        select(ScannerExecutionRecord).where(ScannerExecutionRecord.scan_id == scan_id)
+    )
+    scan.scanner_executions = list(executions_result.scalars().all())
     return build_scan_state_snapshot_sync(scan, list(findings))

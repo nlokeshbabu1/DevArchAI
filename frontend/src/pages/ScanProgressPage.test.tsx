@@ -251,7 +251,7 @@ describe('ScanProgressPage', () => {
       </MemoryRouter>
     )
     await waitFor(() => {
-      expect(screen.getByText(/01:/)).toBeInTheDocument()
+      expect(screen.getByText(/1m\s+\d+s/)).toBeInTheDocument()
     })
   })
 

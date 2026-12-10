@@ -3,6 +3,7 @@ import { useEffect, useRef, useCallback, useState } from 'react'
 import { buildWebSocketUrl } from '../lib/api'
 import { getAccessToken } from '../lib/auth-token'
 import { normalizeLifecycleStage } from '../lib/scanLifecycle'
+import { normalizeScannerWsStatus } from '../lib/scannerStatus'
 import { buildWebSocketAuthMessage } from '../lib/ws-auth'
 import type {
   ScanStage,
@@ -197,6 +198,23 @@ export function useScanWebSocket({
         totalFiles: state.total_files || base.totalFiles,
         severityCounts: state.severity_counts || base.severityCounts,
         logs: state.logs || base.logs,
+        scannersTotal: state.scanners_total ?? base.scannersTotal,
+        scanners: state.scanners
+          ? Object.fromEntries(
+            Object.entries(state.scanners as Record<string, any>).map(([id, row]) => [
+              id,
+              {
+                scanner_id: id,
+                scanner_name: row.scanner_name || id,
+                status: normalizeScannerWsStatus(row.status),
+                findings_count: row.findings_count ?? 0,
+                error: row.error,
+              },
+            ]),
+          )
+          : base.scanners,
+        scanOutcome: state.scan_outcome ?? base.scanOutcome,
+        scanOutcomeMessage: state.scan_outcome_message ?? base.scanOutcomeMessage,
       }
     })
     if (state.message && lifecycleStage) {
@@ -453,7 +471,7 @@ export function useScanWebSocket({
                   scanner_name: data.scanner_name || scannerId,
                   findings_count: 0,
                 }),
-                status: data.status || 'completed',
+                status: normalizeScannerWsStatus(data.status || 'completed'),
                 findings_count: data.findings_count ?? existing?.findings_count ?? 0,
                 completed_at: data.timestamp || new Date().toISOString(),
                 duration_ms: data.duration_ms,

@@ -634,6 +634,14 @@ class GitHubPRService:
                 self.repo_name,
             )
             if not full_path:
+                failures.append(
+                    {
+                        "finding_id": finding_id,
+                        "requested_path": str(file_path),
+                        "reason": "file_not_found",
+                        "error": "Finding file was not found in the checked-out repository revision.",
+                    }
+                )
                 logger.warning(
                     "Skipping fix - file not found in repo",
                     finding_id=finding_id,
@@ -644,6 +652,8 @@ class GitHubPRService:
 
             rel_path = normalize_path(full_path, self.temp_dir)
             grouped[rel_path].append((Path(full_path), fix))
+
+        pending_writes: list[tuple[Path, str, str, list[dict[str, Any]], dict[str, Any]]] = []
 
         for rel_path, entries in grouped.items():
             full_path = entries[0][0]
@@ -683,29 +693,14 @@ class GitHubPRService:
                     if not cicd_val["valid"]:
                         raise FixValidationError(cicd_val["error"])
 
-                with open(full_path, "w", encoding="utf-8") as f:
-                    f.write(updated_content)
-
                 diff_text = build_unified_diff(rel_path, original_content, updated_content)
-                modified_files.append(rel_path)
-                for meta in patch_meta:
-                    applied.append(
-                        {
-                            "finding_id": meta.get("finding_id"),
-                            "requested_path": rel_path,
-                            "file_path": rel_path,
-                            "size_check": size_check,
-                            "validation": validation,
-                            "diff": meta.get("diff") or diff_text,
-                            "original_sha256": base_hash,
-                        }
-                    )
-                logger.info(
-                    "Fix applied",
-                    file_path=rel_path,
-                    findings=len(file_fixes),
-                    original_sha256=base_hash[:12],
-                )
+                pending_writes.append((full_path, rel_path, updated_content, patch_meta, {
+                    "size_check": size_check,
+                    "validation": validation,
+                    "diff": diff_text,
+                    "original_sha256": base_hash,
+                    "findings": len(file_fixes),
+                }))
 
             except PatchValidationError as e:
                 failures.append(
@@ -740,6 +735,56 @@ class GitHubPRService:
                     }
                 )
                 logger.error("Failed to apply fix", file_path=rel_path, error=str(e))
+
+        # Re-check the on-disk base immediately before writing. This closes
+        # the window where another process changes a file after validation.
+        concurrent_failures: list[tuple[Path, str, str, list[dict[str, Any]], dict[str, Any]]] = []
+        for pending in pending_writes:
+            full_path, rel_path, _updated_content, _patch_meta, metadata = pending
+            with open(full_path, encoding="utf-8", newline="") as f:
+                current_on_disk = f.read()
+            if file_content_hash(current_on_disk) != metadata["original_sha256"]:
+                failures.append(
+                    {
+                        "finding_id": None,
+                        "requested_path": rel_path,
+                        "resolved_path": rel_path,
+                        "reason": "concurrent_file_change",
+                        "error": "File changed after patch validation; no patch was applied.",
+                    }
+                )
+            else:
+                concurrent_failures.append(pending)
+        pending_writes = concurrent_failures
+
+        # Atomic mode must not leave earlier files changed when a later file
+        # fails validation. All writes therefore happen only after every
+        # requested file has passed reconciliation and safety validation.
+        if atomic_mode and failures:
+            pending_writes.clear()
+
+        for full_path, rel_path, updated_content, patch_meta, metadata in pending_writes:
+            with open(full_path, "w", encoding="utf-8", newline="") as f:
+                f.write(updated_content)
+            modified_files.append(rel_path)
+            for meta in patch_meta:
+                applied.append(
+                    {
+                        "finding_id": meta.get("finding_id"),
+                        "requested_path": rel_path,
+                        "file_path": rel_path,
+                        "size_check": metadata["size_check"],
+                        "validation": metadata["validation"],
+                        "diff": meta.get("diff") or metadata["diff"],
+                        "original_sha256": metadata["original_sha256"],
+                    }
+                )
+            logger.info(
+                "Fix applied",
+                file_path=rel_path,
+                findings=metadata["findings"],
+                original_sha256=metadata["original_sha256"][:12],
+            )
 
         if failures:
             logger.warning(

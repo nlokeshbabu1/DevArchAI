@@ -168,6 +168,34 @@ export function ScannerExecutionTable({ executions }: ScannerHealthProps) {
   )
 }
 
+/** High-visibility report warning; the detailed table remains below the findings. */
+export function ScannerFailureWarning({ executions }: ScannerHealthProps) {
+  const failed = executions.filter((exec) => exec.status === "FAILED")
+  if (failed.length === 0) {return null}
+  const completed = executions.filter((exec) => ["COMPLETED", "COMPLETED_WITH_FINDINGS", "COMPLETED_NO_FINDINGS"].includes(exec.status))
+  const safeReason = (value?: string | null) => {
+    if (!value) {return "The scanner did not provide a safe diagnostic."}
+    return value.split(/\r?\n/, 1)[0].replace(/(token|secret|password|authorization)\s*[:=]\s*\S+/gi, "$1 redacted").slice(0, 180)
+  }
+  return (
+    <div role="alert" className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4">
+      <div className="flex items-start gap-3">
+        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-300" />
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold text-red-200">Some security checks could not be completed.</h2>
+          <div className="mt-2 space-y-1 text-xs text-red-100/80">
+            {failed.map((exec) => (
+              <p key={exec.scanner_id}><span className="font-medium">{exec.scanner_name}</span> — Failed: {safeReason(exec.error_message)}</p>
+            ))}
+            {completed.map((exec) => <p key={exec.scanner_id}><span className="font-medium">{exec.scanner_name}</span> — Completed</p>)}
+          </div>
+          <p className="mt-3 text-xs text-red-100/70">Results may be incomplete. Review scanner status before relying on this report. Retry is available by starting a new scan.</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Th({ children, className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th className={cn("py-2 px-2 text-[9px] font-semibold text-white/30 uppercase tracking-wider", className)} {...props}>

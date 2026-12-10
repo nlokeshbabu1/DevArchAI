@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { FolderGit2, ArrowRight, CheckCircle, AlertTriangle } from 'lucide-react'
+import { FolderGit2, ArrowRight, CheckCircle } from 'lucide-react'
 import { memo } from 'react'
 import { useNavigate } from 'react-router-dom'
 
@@ -91,7 +91,7 @@ export const RiskTable = memo(function RiskTable({ repositories, isLoading, getS
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ duration: 0.3, delay: i * 0.04 }}
                       className="border-b border-white/5 transition-colors hover:bg-white/[0.04] cursor-pointer"
-                      onClick={() => navigate(`/repositories?id=${repo.id}`)}
+                      onClick={() => navigate(`/repositories/${repo.id}/results`)}
                     >
                       <td className="px-5 py-3">
                         <div className="flex items-center gap-2.5">
@@ -178,7 +178,7 @@ export const RiskTable = memo(function RiskTable({ repositories, isLoading, getS
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, delay: i * 0.04 }}
-                  onClick={() => navigate(`/repositories?id=${repo.id}`)}
+                  onClick={() => navigate(`/repositories/${repo.id}/results`)}
                   className="w-full text-left rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-3 hover:bg-white/[0.05] transition-colors"
                 >
                   <div className="flex items-start justify-between gap-3">

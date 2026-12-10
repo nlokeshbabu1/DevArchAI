@@ -26,6 +26,7 @@ from app.services.account_deletion import assert_account_deletion_allowed, user_
 from app.db.session import get_db
 from app.models.organization import Organization
 from app.models.user import User
+from app.services.entitlements import resolve_user_entitlements
 
 logger = structlog.get_logger(__name__)
 router = APIRouter(prefix="/settings", tags=["Settings"])
@@ -63,6 +64,7 @@ def _get_email(user: User) -> str:
 
 def _profile_dict(user: User, org_name: str | None = None) -> dict:
     logger.info("Fetching settings profile", user_id=str(user.id))
+    entitlements = resolve_user_entitlements(user)
     return {
         "id": str(user.id),
         "email": _get_email(user),
@@ -85,6 +87,14 @@ def _profile_dict(user: User, org_name: str | None = None) -> dict:
         "has_password": user_has_usable_password(user),
         "has_github_oauth": bool(user.github_id),
         "has_gitlab_oauth": bool(user.gitlab_id),
+        "entitlements": {
+            "billing_plan": entitlements.billing_plan,
+            "beta_access_mode": entitlements.beta_access_mode,
+            "beta_entitlements_active": entitlements.beta_entitlements_active,
+            "beta_label": "Beta — Free Access" if entitlements.beta_entitlements_active else None,
+            "limits": entitlements.limits,
+            "checkout_enabled": entitlements.checkout_enabled,
+        },
     }
 
 

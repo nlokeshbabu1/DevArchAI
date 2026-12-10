@@ -188,7 +188,9 @@ class TestEngineAliases:
 
 class TestLocalProviderSelection:
     def test_get_llm_provider_ollama(self):
-        with patch("app.ai.engine.settings") as mock_settings:
+        with patch("app.ai.engine.settings") as mock_settings, patch(
+            "app.ai.engine._ollama_is_available", return_value=True
+        ):
             mock_settings.LLM_PROVIDER = "ollama"
 
             provider = engine_get_llm_provider()
@@ -209,7 +211,9 @@ class TestLocalProviderSelection:
             assert isinstance(provider, EngineGPT4AllProvider)
 
     def test_get_llm_provider_ollama_in_llm_client(self):
-        with patch("app.ai_engine.llm_client.settings") as mock_settings:
+        with patch("app.ai_engine.llm_client.settings") as mock_settings, patch(
+            "app.ai.engine._ollama_is_available", return_value=True
+        ):
             mock_settings.LLM_PROVIDER = "ollama"
 
             from app.ai_engine.llm_client import get_llm_provider
