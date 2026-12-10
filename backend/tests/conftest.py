@@ -14,19 +14,23 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 @pytest.fixture(scope="session", autouse=True)
 def _isolate_test_database_url():
-    """Force settings onto the isolated test Postgres (port 5433) for DB tests."""
+    """Force settings onto the isolated test Postgres (port 5433) for DB tests.
+
+    The settings object is mutated in place rather than replaced so that modules
+    which imported ``settings`` at import time (``from app.config import settings``)
+    observe the test database URL and monkeypatched values. Replacing the object
+    leaves those modules holding a stale reference.
+    """
     from app.config import get_settings
 
-    from tests.db_test_config import apply_test_database_env
+    from tests.db_test_config import apply_test_database_env, get_test_async_database_url
 
     apply_test_database_env()
-    get_settings.cache_clear()
-    import app.config as config_module
-
-    config_module.settings = get_settings()
+    settings = get_settings()
+    original_database_url = settings.DATABASE_URL
+    settings.DATABASE_URL = get_test_async_database_url()
     yield
-    get_settings.cache_clear()
-    config_module.settings = get_settings()
+    settings.DATABASE_URL = original_database_url
 
 
 @pytest.fixture

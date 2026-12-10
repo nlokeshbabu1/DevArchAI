@@ -7,7 +7,7 @@ global.ResizeObserver = class {
   observe() {}
   unobserve() {}
   disconnect() {}
-} as unknown as typeof ResizeObserver
+}
 
 vi.mock('framer-motion', () => ({
   motion: {

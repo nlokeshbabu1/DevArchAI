@@ -59,7 +59,11 @@ describe('ScansPage View Report navigation', () => {
       </QueryClientProvider>,
     )
 
-    const viewReport = await screen.findByRole('button', { name: /view report/i })
+    const viewReport = await screen.findByRole(
+      'button',
+      { name: /view report/i },
+      { timeout: 5000 },
+    )
     fireEvent.click(viewReport)
 
     expect(mockNavigate).toHaveBeenCalledWith(

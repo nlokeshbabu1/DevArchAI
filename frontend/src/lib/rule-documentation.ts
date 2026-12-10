@@ -17,10 +17,14 @@ const K8S_RULE_DOCS: Record<string, string> = {
 }
 
 export function formatRuleIdentifier(ruleId?: string | null): string {
-  if (!ruleId) return 'Unknown rule'
+  if (!ruleId) {
+    return 'Unknown rule'
+  }
   const trimmed = ruleId.trim()
   const duplicate = trimmed.match(/^(K8S-[A-Z]+-\d{3})\s+\1/i)
-  if (duplicate) return duplicate[1].toUpperCase()
+  if (duplicate) {
+    return duplicate[1].toUpperCase()
+  }
   const composite = trimmed.match(/^(K8S-[A-Z]+-\d{3})\s+([A-Z0-9-]+)$/i)
   if (composite && composite[2].toUpperCase() !== composite[1].toUpperCase()) {
     return `${composite[1].toUpperCase()} · ${composite[2].toUpperCase()}`
@@ -33,13 +37,25 @@ export function resolveRuleDocumentationUrl(finding: {
   rule_id?: string | null
   category?: string | null
 }): string | null {
-  if (finding.documentation_url) return finding.documentation_url
+  if (finding.documentation_url) {
+    return finding.documentation_url
+  }
   const ruleId = (finding.rule_id || '').toUpperCase()
-  if (ruleId in K8S_RULE_DOCS) return K8S_RULE_DOCS[ruleId]
-  if (ruleId.startsWith('K8S-')) return 'https://kubernetes.io/docs/'
+  if (ruleId in K8S_RULE_DOCS) {
+    return K8S_RULE_DOCS[ruleId]
+  }
+  if (ruleId.startsWith('K8S-')) {
+    return 'https://kubernetes.io/docs/'
+  }
   const category = (finding.category || '').toLowerCase()
-  if (category.includes('kubernetes') || ruleId.startsWith('K8S')) return 'https://kubernetes.io/docs/'
-  if (category.includes('docker') || ruleId.startsWith('DKR')) return 'https://docs.docker.com/'
-  if (category.includes('terraform') || ruleId.startsWith('TF')) return 'https://developer.hashicorp.com/terraform/docs'
+  if (category.includes('kubernetes') || ruleId.startsWith('K8S')) {
+    return 'https://kubernetes.io/docs/'
+  }
+  if (category.includes('docker') || ruleId.startsWith('DKR')) {
+    return 'https://docs.docker.com/'
+  }
+  if (category.includes('terraform') || ruleId.startsWith('TF')) {
+    return 'https://developer.hashicorp.com/terraform/docs'
+  }
   return null
 }
