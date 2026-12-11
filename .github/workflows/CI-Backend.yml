@@ -180,7 +180,8 @@ jobs:
           script: |
             const shortSha = context.sha.substring(0, 7);
             const tag = `${process.env.GITHUB_REF_NAME}-${shortSha}`;
-            core.setOutput('version', tag); #example: main-1a2b3c4 
+            core.setOutput('version', tag); 
+            
 
       - name: Build docker image locally
         uses: docker/build-push-action@v5
