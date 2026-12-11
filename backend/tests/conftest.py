@@ -22,7 +22,6 @@ def _isolate_test_database_url():
     leaves those modules holding a stale reference.
     """
     from app.config import get_settings
-
     from tests.db_test_config import apply_test_database_env, get_test_async_database_url
 
     apply_test_database_env()

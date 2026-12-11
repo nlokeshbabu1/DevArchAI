@@ -61,12 +61,14 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Start integration test database
+      - name: Start integration test database and redis
         run: docker compose -f docker-compose.test.yml up -d --wait
 
+    
       - name: Migrate integration test database
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5433/devarchai_test
+          REDIS_URL: redis://127.0.0.1:6379/0
           TESTING: "true"
           LLM_PROVIDER: mock
         run: |
@@ -89,7 +91,7 @@ jobs:
         run: |
          python -m pytest tests/integration -v --cov-fail-under=0
 
-      - name: Stop integration test database
+      - name: Stop integration test database and redis
         if: always()
         run: docker compose -f docker-compose.test.yml down -v
 

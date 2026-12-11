@@ -26,3 +26,16 @@ services:
 
 volumes:
   devarchai_postgres_test_data:
+
+services:
+  redis:
+    image: redis:7.0
+    container_name: devarchai-redis-test
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s

@@ -4,8 +4,42 @@ Resets application singletons (Redis cache, DB engine) before each test
 so connections are established in the current event loop, not a stale one.
 """
 
+from unittest.mock import AsyncMock, patch
+
 import pytest
 import pytest_asyncio
+
+
+@pytest.fixture(autouse=True)
+def _jwt_blacklist_available():
+    """Treat JWTs as non-revoked without requiring a live Redis.
+
+    Token revocation lookups fail closed (rejecting otherwise-valid tokens)
+    when Redis is unavailable. Integration tests are not about revocation and
+    must run in CI, which does not provision Redis.
+    """
+    with patch(
+        "app.services.token_blacklist.is_blacklisted",
+        new_callable=AsyncMock,
+        return_value=False,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _disable_rate_limiting():
+    """Disable the Redis-backed rate limiter for integration tests.
+
+    The rate-limit middleware fails closed (HTTP 503) when Redis is
+    unavailable. Integration tests exercise API flows, not rate limiting
+    (covered by unit tests) and must not require a live Redis instance.
+    """
+    from app.config import settings
+
+    original = settings.RATE_LIMIT_ENABLED
+    settings.RATE_LIMIT_ENABLED = False
+    yield
+    settings.RATE_LIMIT_ENABLED = original
 
 
 @pytest.fixture(autouse=True)
