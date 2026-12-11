@@ -24,10 +24,6 @@ services:
       retries: 12
       start_period: 5s
 
-volumes:
-  devarchai_postgres_test_data:
-
-services:
   redis:
     image: redis:7.0
     container_name: devarchai-redis-test
@@ -39,3 +35,6 @@ services:
       timeout: 5s
       retries: 12
       start_period: 5s
+
+volumes:
+  devarchai_postgres_test_data:
