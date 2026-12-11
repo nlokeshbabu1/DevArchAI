@@ -88,6 +88,11 @@ jobs:
          python -m pytest tests/unit -v --cov-fail-under=0
 
       - name: Run integration tests
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5433/devarchai_test
+          TESTING: "true"
+          LLM_PROVIDER: mock
+          REDIS_URL: redis://127.0.0.1:6379/0
         run: |
          python -m pytest tests/integration -v --cov-fail-under=0
 
