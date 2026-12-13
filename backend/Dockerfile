@@ -1,41 +1,44 @@
+
+# ===========================================
+# DevArchAI Backend - Production Dockerfile
+# ===========================================
+
+ARG PYTHON_IMAGE=python:3.11.18-slim-trixie
+
+
 # Production Dockerfile for DevArchAI Backend
-FROM python:3.11-slim as base
+FROM $PYTHON_IMAGE as base
 
 # Set environment variables
-# ENV PYTHONDONTWRITEBYTECODE=1 \
-#     PYTHONUNBUFFERED=1 \
-#     PIP_NO_CACHE_DIR=1 \
-#     PIP_DISABLE_PIP_VERSION_CHECK=1
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app
 
-# Install system dependencies and scanner CLIs
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    git \
+# Runtime OS dependencies only. Build toolchains (gcc, libpq-dev, golang-go) are
+# installed in the builder stage so they never ship in the production image.
+# `apt-get upgrade` pulls the latest Debian security fixes for base packages.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
+    ca-certificates \
     curl \
-    gcc \
-    libpq-dev \
-    golang-go \
     && rm -rf /var/lib/apt/lists/*
-
-# # Optional scanner CLIs used by the scan pipeline (Gitleaks, Hadolint, govulncheck, kube-score)
-# # plus core scanners Trivy and Checkov.
-# RUN curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin \
-#     && curl -sfL https://raw.githubusercontent.com/gitleaks/gitleaks/master/tools/install.sh | sh -s -- -b /usr/local/bin \
-#     && curl -fsSL https://github.com/hadolint/hadolint/releases/latest/download/hadolint-Linux-x86_64 -o /usr/local/bin/hadolint \
-#     && chmod +x /usr/local/bin/hadolint \
-#     && curl -fsSL https://github.com/zegl/kube-score/releases/download/v1.20.0/kube-score_1.20.0_linux_amd64 -o /usr/local/bin/kube-score \
-#     && chmod +x /usr/local/bin/kube-score \
-#     && GOBIN=/usr/local/bin go install golang.org/x/vuln/cmd/govulncheck@latest
 
 # ===========================================
 # Builder Stage
 # ===========================================
 FROM base as builder
 
+# Toolchain required to build wheels; not present in the final image.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
 
-# Install Python dependencies
+# Build Python dependencies
 RUN pip wheel --no-cache-dir --no-deps --wheel-dir /app/wheels -r requirements.txt
 
 # ===========================================
@@ -47,11 +50,22 @@ FROM base as production
 RUN groupadd --gid 1000 appgroup && \
     useradd --uid 1000 --gid appgroup --shell /bin/bash --create-home appuser
 
-# Copy wheels from builder and install
-COPY --from=builder /app/wheels /wheels
-RUN pip install --no-cache-dir /wheels/* checkov
+# Install the pinned IaC scanner in an isolated virtualenv. Checkov pins its
+# transitive dependencies, so installing packages over the resolved set breaks pip check.
+RUN python -m venv /opt/checkov \
+    && /opt/checkov/bin/python -m pip install --no-cache-dir --upgrade pip setuptools \
+    && /opt/checkov/bin/python -m pip install --no-cache-dir checkov==3.4.14 \
+    && /opt/checkov/bin/python -m pip check \
+    && ln -sf /opt/checkov/bin/checkov /usr/local/bin/checkov
 
-# Copy application code
+# Refresh application packaging tools, then install the dependency wheels.
+COPY --from=builder /app/wheels /wheels
+RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel \
+    && python -m pip install --no-cache-dir /wheels/* \
+    && python -m pip check \
+    && rm -rf /wheels
+
+# Copy application code (build context filtered by .dockerignore)
 COPY --chown=appuser:appgroup . .
 
 # Create temp directory
@@ -75,21 +89,3 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
 ENTRYPOINT ["/docker-entrypoint.sh"]
 # Render and other PaaS hosts inject $PORT — must bind to it, not a hardcoded 8000.
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${UVICORN_WORKERS:-1}"]
-
-# ===========================================
-# Development Stage
-# ===========================================
-# FROM base as development
-
-# # Install development dependencies
-# COPY requirements.txt .
-# RUN pip install -r requirements.txt
-
-# # Copy application code
-# COPY . .
-
-# # Install app for development
-# RUN pip install -e .
-
-# # Default command for development
-# CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

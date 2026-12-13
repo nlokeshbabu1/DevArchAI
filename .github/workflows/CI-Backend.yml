@@ -196,9 +196,10 @@ jobs:
           image-ref: ${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
           format: sarif
           output: trivy-report.sarif
-          exit-code: '1' # Fails the pipeline and blocks Docker push if HIGH/CRITICAL CVEs exist
+          exit-code: '1' # Fails the pipeline and blocks Docker push if fixable HIGH/CRITICAL CVEs exist
           vuln-type: 'os,library'
           severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true # Base-image CVEs with no upstream patch must not block the build
 
       - name: Upload Trivy SARIF report
         if: always() && hashFiles('trivy-report.sarif') != ''

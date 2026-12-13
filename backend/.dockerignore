@@ -1,0 +1,44 @@
+# Keep the production image small and free of local secrets/artifacts.
+
+# Virtualenvs / local environments (never ship these)
+.venv/
+venv/
+env/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Test, type-check and lint artifacts
+tests/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.scannerwork/
+htmlcov/
+.coverage
+.coverage.*
+coverage.json
+coverage.xml
+
+# Local secrets — inject configuration at runtime instead
+.env
+.env.*
+env.example
+
+# VCS / editor / OS noise
+.git/
+.gitignore
+.github/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Local build/tooling leftovers
+*.bkp
+requirements.backup.txt
+requirements.txt.bkp
+*.log
+docs/

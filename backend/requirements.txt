@@ -96,6 +96,8 @@ pillow==13.0.0
 # Security fix: 0.0.6 has vulnerabilities CVE-2024-53981, CVE-2026-24486
 python-multipart==0.0.32
 httpx==0.28.1
+# Security fix: force patched urllib3 (checkov only requires >=1.26.20, so pin the fixed 2.x line)
+urllib3==2.8.0
 aiofiles==24.1.0
 # Transitive (torch/huggingface-hub): pip-audit CVE-2026-1129xx fixed in 4.2.1
 filelock==4.3.3
