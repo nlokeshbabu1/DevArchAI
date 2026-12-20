@@ -1,6 +1,8 @@
 """Database Session Management."""
 
+import ssl
 from collections.abc import AsyncGenerator
+from pathlib import Path
 
 import structlog
 from sqlalchemy import create_engine
@@ -11,6 +13,29 @@ from app.config import settings
 from app.db.init import initialize_database
 
 logger = structlog.get_logger(__name__)
+
+
+def _resolve_ssl_cert_path() -> str:
+    path = Path(settings.DB_SSL_ROOT_CERT)
+    if not path.is_absolute():
+        # Resolve relative to backend/ (where app runs) for predictable behavior.
+        path = Path(__file__).resolve().parents[2] / path
+    return str(path)
+
+
+def _asyncpg_connect_args() -> dict:
+    if not settings.DB_SSL or not settings.DATABASE_URL.startswith("postgresql"):
+        return {}
+    cert = _resolve_ssl_cert_path()
+    ctx = ssl.create_default_context(cafile=cert)
+    ctx.check_hostname = True
+    return {"ssl": ctx}
+
+
+def _psycopg2_connect_args(sync_url: str) -> dict:
+    if not settings.DB_SSL or not sync_url.startswith("postgresql"):
+        return {}
+    return {"sslmode": "verify-full", "sslrootcert": _resolve_ssl_cert_path()}
 
 _engine = None
 _session_factory = None
@@ -33,6 +58,7 @@ def get_engine():
                 echo=settings.DEBUG,
             )
         else:
+            connect_args = _asyncpg_connect_args()
             _engine = create_async_engine(
                 settings.DATABASE_URL,
                 pool_size=settings.DB_POOL_SIZE,
@@ -40,6 +66,7 @@ def get_engine():
                 pool_pre_ping=True,  # Verify connections before use
                 pool_recycle=3600,   # Recycle connections every hour
                 echo=settings.DEBUG,
+                connect_args=connect_args,
             )
 
     return _engine
@@ -72,6 +99,7 @@ def get_sync_session_factory():
             max_overflow=settings.DB_MAX_OVERFLOW,
             pool_pre_ping=True,
             echo=settings.DEBUG,
+            connect_args=_psycopg2_connect_args(sync_url),
         )
 
         _sync_session_factory = sessionmaker(

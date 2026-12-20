@@ -156,7 +156,7 @@ docker-compose.local.yml
 docker-compose.dev.yml
 
 # Container registries
-.dockerignore
+# .dockerignore files are part of the Docker build config and must be tracked.
 
 # Docker build cache
 .docker/buildkit/

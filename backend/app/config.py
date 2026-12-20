@@ -79,6 +79,13 @@ class Settings(BaseSettings):
     DB_MIGRATE_ON_STARTUP: bool = Field(default=True, env="DB_MIGRATE_ON_STARTUP")
     DB_MIGRATION_LOCK_TIMEOUT: int = Field(default=60, env="DB_MIGRATION_LOCK_TIMEOUT")
 
+    DB_SSL: bool = Field(default=True, env="DB_SSL")
+
+    DB_SSL_ROOT_CERT: str = Field(
+        default="./global-bundle.pem",
+        env="DB_SSL_ROOT_CERT"
+    )
+
     # Redis
     REDIS_URL: str = Field(default="redis://localhost:6379/0", env="REDIS_URL")
     REDIS_CONNECT_TIMEOUT_SECONDS: float = Field(

@@ -29,12 +29,28 @@ _ACTIVE_STATUSES = frozenset({
 
 def _run_async(coro_builder: Any) -> Any:
     """Run async code in an isolated loop — for Celery workers only."""
+    import ssl
+    from pathlib import Path
+
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
     from app.config import settings
 
     async def _wrapper() -> Any:
-        engine = create_async_engine(settings.DATABASE_URL, pool_size=1, max_overflow=0)
+        connect_args = {}
+        if settings.DB_SSL and settings.DATABASE_URL.startswith("postgresql"):
+            cert = Path(settings.DB_SSL_ROOT_CERT)
+            if not cert.is_absolute():
+                cert = Path(__file__).resolve().parents[4] / cert
+            ctx = ssl.create_default_context(cafile=str(cert))
+            ctx.check_hostname = True
+            connect_args["ssl"] = ctx
+        engine = create_async_engine(
+            settings.DATABASE_URL,
+            pool_size=1,
+            max_overflow=0,
+            connect_args=connect_args,
+        )
         session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
         try:
             async with session_factory() as session:

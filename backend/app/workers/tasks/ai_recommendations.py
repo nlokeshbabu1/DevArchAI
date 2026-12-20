@@ -30,14 +30,26 @@ _TASK_RECOVER_STALE = "app.workers.tasks.ai_recommendations.recover_stale_ai_job
 
 def _run_async_with_isolated_engine(coro_builder: Any) -> Any:
     """Run async work on a dedicated engine/session (safe inside Celery workers)."""
+    import ssl
+    from pathlib import Path
+
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
     async def _wrapper() -> Any:
+        connect_args = {}
+        if settings.DB_SSL and settings.DATABASE_URL.startswith("postgresql"):
+            cert = Path(settings.DB_SSL_ROOT_CERT)
+            if not cert.is_absolute():
+                cert = Path(__file__).resolve().parents[4] / cert
+            ctx = ssl.create_default_context(cafile=str(cert))
+            ctx.check_hostname = True
+            connect_args["ssl"] = ctx
         engine = create_async_engine(
             settings.DATABASE_URL,
             pool_size=1,
             max_overflow=0,
             pool_pre_ping=True,
+            connect_args=connect_args,
         )
         session_factory = async_sessionmaker(
             engine,
@@ -229,10 +241,10 @@ def _recover_stale_sync(limit: int = 50) -> int:
 def _mark_scan_ai_completed(scan_id: str) -> None:
     from datetime import UTC, datetime
 
-    from app.models.scan import Scan
     from sqlalchemy import select
 
     from app.db.session import get_sync_session_factory
+    from app.models.scan import Scan
 
     session = get_sync_session_factory()()
     try:
@@ -251,10 +263,10 @@ def _mark_scan_ai_completed(scan_id: str) -> None:
 
 
 def _mark_scan_ai_failed(scan_id: str, error: str) -> None:
-    from app.models.scan import Scan
     from sqlalchemy import select
 
     from app.db.session import get_sync_session_factory
+    from app.models.scan import Scan
 
     session = get_sync_session_factory()()
     try:
@@ -273,10 +285,10 @@ def _mark_scan_ai_failed(scan_id: str, error: str) -> None:
 
 def recover_pending_ai_scans(limit: int | None = None) -> int:
     """Re-enqueue scans stuck in ``pending`` or ``queued`` (restart recovery)."""
-    from app.models.scan import Scan
     from sqlalchemy import select
 
     from app.db.session import get_sync_session_factory
+    from app.models.scan import Scan
 
     pending_ids: list[str] = []
     session = get_sync_session_factory()()

@@ -19,6 +19,7 @@ Concurrent instance startups are serialized with a PostgreSQL advisory lock
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 
 import structlog
 from sqlalchemy import create_engine, inspect, text
@@ -26,6 +27,20 @@ from sqlalchemy import create_engine, inspect, text
 from app.config import settings
 
 logger = structlog.get_logger(__name__)
+
+
+def _resolve_ssl_cert_path() -> str:
+    path = Path(settings.DB_SSL_ROOT_CERT)
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parents[2] / path
+    return str(path)
+
+
+def _sync_connect_args(url: str) -> dict:
+    if not settings.DB_SSL or not url.startswith("postgresql"):
+        return {}
+    return {"sslmode": "verify-full", "sslrootcert": _resolve_ssl_cert_path()}
+
 
 _ALEMBIC_CFG_PATH = "alembic.ini"
 
@@ -124,7 +139,8 @@ def check_db_connection() -> bool:
     """Verify the database is reachable with a simple query."""
     engine = None
     try:
-        engine = create_engine(_sync_url())
+        url = _sync_url()
+        engine = create_engine(url, connect_args=_sync_connect_args(url))
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         return True
@@ -151,7 +167,7 @@ def migration_lock(timeout: int | None = None) -> Iterator[None]:
         yield
         return
 
-    engine = create_engine(url, isolation_level="AUTOCOMMIT")
+    engine = create_engine(url, isolation_level="AUTOCOMMIT", connect_args=_sync_connect_args(url))
     conn = engine.connect()
     acquired = False
     try:
@@ -194,7 +210,7 @@ def detect_database_state(url: str) -> str:
     - ``"orphan"``: app tables exist but ``alembic_version`` is missing.
     - ``"migrated"``: ``alembic_version`` exists (version tracked by Alembic).
     """
-    engine = create_engine(url)
+    engine = create_engine(url, connect_args=_sync_connect_args(url))
     try:
         existing_tables = set(inspect(engine).get_table_names())
     finally:
@@ -224,7 +240,7 @@ def estimate_revision(url: str) -> str | None:
     must be estimated at the highest contiguous revision so the pending
     migrations can repair it.
     """
-    engine = create_engine(url)
+    engine = create_engine(url, connect_args=_sync_connect_args(url))
     try:
         inspector = inspect(engine)
         table_names = set(inspector.get_table_names())
@@ -297,7 +313,7 @@ def _bootstrap_fresh_database(cfg) -> None:
 
     url = cfg.get_main_option("sqlalchemy.url")
     if _is_postgres(url):
-        engine = create_engine(url)
+        engine = create_engine(url, connect_args=_sync_connect_args(url))
         try:
             with engine.connect() as conn:
                 conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
@@ -311,7 +327,7 @@ def _bootstrap_fresh_database(cfg) -> None:
     import app.models  # noqa: F401 — ensure every model is registered on Base.metadata
     from app.db.base import Base
 
-    engine = create_engine(url)
+    engine = create_engine(url, connect_args=_sync_connect_args(url))
     try:
         Base.metadata.create_all(engine)
     finally:
@@ -345,7 +361,8 @@ def _check_not_newer_than_head(cfg, current: str | None) -> None:
 def _current_revision_impl(cfg) -> str | None:
     from alembic.runtime.migration import MigrationContext
 
-    engine = create_engine(cfg.get_main_option("sqlalchemy.url"))
+    url = cfg.get_main_option("sqlalchemy.url")
+    engine = create_engine(url, connect_args=_sync_connect_args(url))
     try:
         with engine.connect() as conn:
             context = MigrationContext.configure(conn)
@@ -450,7 +467,7 @@ def pending_migrations() -> list[str]:
         head = script.get_current_head()
 
         if head:
-            engine = create_engine(url)
+            engine = create_engine(url, connect_args=_sync_connect_args(url))
             with engine.connect() as conn:
                 context = MigrationContext.configure(conn)
                 current = context.get_current_revision()

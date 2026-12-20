@@ -20,31 +20,30 @@ The scan's ``status`` is never touched: the scanner already committed
 from __future__ import annotations
 
 import asyncio
+import uuid as uuid_mod
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Callable
+from typing import Any
 from uuid import UUID
-import uuid as uuid_mod
 
 import structlog
 
+from app.ai.context_engine import AIContextEngine, AIRecommendation
 from app.config import settings
-from app.services.ai_recommendation_cache import (
-    RecommendationCache,
-    RecommendationEntry,
-    config_digest,
-    context_versions,
-    finding_fingerprint,
-    recommendation_cache_key,
-)
+from app.models.finding_ai_job import FindingAIJob, FindingAIJobStatus
 from app.services.ai_eligibility import filter_ai_eligible_findings, finding_severity_value
 from app.services.ai_job_service import (
     aggregate_scan_ai_status,
     ensure_jobs_for_scan,
     set_job_status,
 )
-from app.ai.context_engine import AIContextEngine, AIRecommendation
-from app.models.finding_ai_job import FindingAIJob, FindingAIJobStatus
+from app.services.ai_recommendation_cache import (
+    RecommendationCache,
+    RecommendationEntry,
+    context_versions,
+    finding_fingerprint,
+)
 from app.services.ai_source_provenance import (
     collect_sources,
     documentation_status,
@@ -291,9 +290,10 @@ class AIRecommendationService:
         celery_task_id: str | None = None,
     ) -> dict[str, int]:
         """Process one deduplicated finding-group AI job (idempotent)."""
+        from sqlalchemy import select
+
         from app.models.finding import Finding
         from app.models.scan import Scan
-        from sqlalchemy import select
 
         job_uuid = job_id if isinstance(job_id, UUID) else UUID(str(job_id))
         job = await self.session.get(FindingAIJob, job_uuid)
@@ -633,8 +633,9 @@ class AIRecommendationService:
         scan_uuid: UUID,
     ) -> int:
         """Write the recommendation onto findings + AISuggestion rows."""
-        from app.models.ai_suggestion import AISuggestion, FixType, SuggestionStatus
         from sqlalchemy import select
+
+        from app.models.ai_suggestion import AISuggestion, SuggestionStatus
 
         updated = 0
         for finding in findings:
@@ -1017,10 +1018,10 @@ def enqueue_ai_analysis_for_scan(scan_id: UUID | str) -> None:
 
 
 def _mark_scan_ai_queued(scan_id: str) -> None:
-    from app.models.scan import Scan
     from sqlalchemy import select
 
     from app.db.session import get_sync_session_factory
+    from app.models.scan import Scan
 
     session = get_sync_session_factory()()
     try:
@@ -1044,10 +1045,10 @@ def _schedule_stale_watchdog(scan_id: str, delay_seconds: int = 45) -> None:
     def _watchdog() -> None:
         import time
         time.sleep(delay_seconds)
-        from app.models.scan import Scan
         from sqlalchemy import select
 
         from app.db.session import get_sync_session_factory
+        from app.models.scan import Scan
 
         session = get_sync_session_factory()()
         try:
@@ -1076,15 +1077,28 @@ def _schedule_stale_watchdog(scan_id: str, delay_seconds: int = 45) -> None:
 
 async def _run_ai_recommendations_in_isolated_loop(scan_id: str) -> None:
     """Run AI pipeline on a dedicated engine/session (safe for background threads)."""
+    import ssl
+    from pathlib import Path
+
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
     from app.config import settings
+
+    connect_args = {}
+    if settings.DB_SSL and settings.DATABASE_URL.startswith("postgresql"):
+        cert = Path(settings.DB_SSL_ROOT_CERT)
+        if not cert.is_absolute():
+            cert = Path(__file__).resolve().parents[2] / cert
+        ctx = ssl.create_default_context(cafile=str(cert))
+        ctx.check_hostname = True
+        connect_args["ssl"] = ctx
 
     engine = create_async_engine(
         settings.DATABASE_URL,
         pool_size=1,
         max_overflow=0,
         pool_pre_ping=True,
+        connect_args=connect_args,
     )
     session_factory = async_sessionmaker(
         engine,

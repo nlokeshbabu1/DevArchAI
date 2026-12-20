@@ -176,7 +176,9 @@ def verify_schema(url: str, database_revision: str | None = None) -> SchemaRepor
         required_revision=required_revision,
     )
 
-    engine = create_engine(url)
+    from app.db.migrate import _sync_connect_args
+
+    engine = create_engine(url, connect_args=_sync_connect_args(url))
     try:
         inspector = inspect(engine)
         db_tables = set(inspector.get_table_names())
@@ -190,6 +192,7 @@ def verify_schema(url: str, database_revision: str | None = None) -> SchemaRepor
                 detail=f"Could not inspect database schema: {exc}",
             )
         )
+        engine.dispose()
         return report
 
     model_tables = Base.metadata.tables
@@ -360,6 +363,8 @@ def verify_schema(url: str, database_revision: str | None = None) -> SchemaRepor
                     detail=f"Model expects a unique constraint on {list(cols)} not present in the database.",
                 )
             )
+
+    engine.dispose()
 
     if not report.ok:
         logger.error("Database schema verification failed", issues=len(report.issues))

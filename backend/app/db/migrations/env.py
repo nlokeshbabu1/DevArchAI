@@ -19,7 +19,6 @@ import app.models.pull_request  # noqa: F401
 import app.models.repo_analysis  # noqa: F401
 import app.models.report  # noqa: F401
 import app.models.repository  # noqa: F401
-from app.models.finding_ai_job import FindingAIJob  # noqa: F401
 import app.models.settings  # noqa: F401
 import app.models.subscription  # noqa: F401
 import app.models.user  # noqa: F401
@@ -28,6 +27,7 @@ from app.config import settings
 
 # Import all models so Alembic autogenerate detects schema changes
 from app.db.base import Base
+from app.models.finding_ai_job import FindingAIJob  # noqa: F401
 
 # this is the Alembic Config object
 alembic_config = context.config
@@ -42,6 +42,21 @@ db_url = alembic_config.attributes.get("sqlalchemy_url") or settings.DATABASE_UR
 if db_url.startswith("postgresql+asyncpg://"):
     db_url = db_url.replace("postgresql+asyncpg://", "postgresql://")
 alembic_config.set_main_option("sqlalchemy.url", db_url)
+
+
+def _resolve_ssl_cert_path() -> str:
+    from pathlib import Path
+    path = Path(settings.DB_SSL_ROOT_CERT)
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parents[3] / path
+    return str(path)
+
+
+def _sync_connect_args() -> dict:
+    if not settings.DB_SSL or not db_url.startswith("postgresql"):
+        return {}
+    return {"sslmode": "verify-full", "sslrootcert": _resolve_ssl_cert_path()}
+
 
 # Interpret the config file for Python logging
 if alembic_config.config_file_name is not None:
@@ -71,6 +86,7 @@ def run_migrations_online() -> None:
         alembic_config.get_section(alembic_config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=_sync_connect_args(),
     )
 
     with connectable.connect() as connection:

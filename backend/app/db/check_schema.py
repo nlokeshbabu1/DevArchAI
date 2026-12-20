@@ -92,7 +92,8 @@ def run() -> int:
     report = verify_schema(url, database_revision=rev)
 
     tables = set()
-    engine = create_engine(url)
+    from app.db.migrate import _sync_connect_args
+    engine = create_engine(url, connect_args=_sync_connect_args(url))
     try:
         tables = set(inspect(engine).get_table_names())
     finally:
