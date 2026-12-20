@@ -79,7 +79,7 @@ class Settings(BaseSettings):
     DB_MIGRATE_ON_STARTUP: bool = Field(default=True, env="DB_MIGRATE_ON_STARTUP")
     DB_MIGRATION_LOCK_TIMEOUT: int = Field(default=60, env="DB_MIGRATION_LOCK_TIMEOUT")
 
-    DB_SSL: bool = Field(default=false, env="DB_SSL")
+    DB_SSL: bool = Field(default=False, env="DB_SSL")
 
     DB_SSL_ROOT_CERT: str = Field(
         default="./global-bundle.pem",
